@@ -31,6 +31,7 @@ The CPU cluster of this SoC tops out around 38 GB/s to DRAM, so the NPU has noti
 | `BLOBS.sha256` | list + checksums of the proprietary files needed from the ChromeOS image |
 | `tools/extract-blobs.sh` | extracts and verifies them from a ChromeOS ROOT-A image |
 | `tools/apu-load` | loads the APU modules one by one and prints dmesg after each step |
+| `tools/apu_devinfo.c`, `apu_maptest.c` | small probes of the APU device nodes used during bring-up |
 | `tools/navi_peek.c`, `navi_smmuput.c` | debug modules used to find the deadlock (MMIO dump, one-shot SMC) |
 | `test/npu_test.c` | NPU correctness + speed test using the Neuron Adapter C API directly |
 | `test/` (other) | bring-up history: `qwen_run.c` and `npu_chatd.c` (first chat, 511-token context), `npu_zc.c` (zero-copy test), `npu_chatd2.c` |
@@ -80,7 +81,7 @@ lib/ld-linux-aarch64.so.1 --library-path $PWD/lib ./npu_test mdla 4096 16384
 
 `libc++abi` also needs ChromeOS's `libgcc_s.so.1` (exports the `__aarch64_ldadd*` outline atomics).
 
-Build the test (cross): needs `neuron_types.h` from <https://github.com/MediaTek-NeuroPilot/tflite-neuron-delegate> (`neuron/neuron_types.h`, Apache-2.0) in `test/include/`, then
+Build the test (cross): needs `neuron_types.h` from <https://github.com/MediaTek-NeuroPilot/tflite-neuron-delegate> (`neuron/neuron_types.h`, see the license in its header) in `test/include/`, then
 
 ```
 aarch64-linux-gnu-gcc -O2 -Itest/include -o npu_test test/npu_test.c -L<dir with libneuron_adapter.so> \
@@ -106,6 +107,17 @@ model/build_ctx.sh p4k 4095 --ntok 32     # prefill, 32 tokens per call
 ```
 Needs the Qwen3-4B weights (`QWEN_DIR`), GPTQ output in `model/q4`, and the NeuroPilot SDK compiler (`NEURON_PKG`).
 
+**Engine build and run** (on the device, with the extracted ChromeOS libraries in `lib/`):
+
+```
+gcc -O2 -Wall -o npu_chatd3 engine/npu_chatd3.c -Llib -Wl,--allow-shlib-undefined -lneuron_runtime -lm
+python3 model/export_aux.py $QWEN_DIR qwen        # emb.f16, vocab.bin; copy tokenizer.json next to them
+lib/ld-linux-aarch64.so.1 --library-path lib ./npu_chatd3 qwen/emb.f16 \
+  4095:qwen4k/d4kA.dla,qwen4k/d4kB1.dla,qwen4k/d4kB2.dla:qwen4k/p4kA.dla,qwen4k/p4kB1.dla,qwen4k/p4kB2.dla \
+  10239:...  16383:...                            # same pattern for the other tiers
+```
+The stdin/stdout protocol is described at the top of the file. `server/npu_openai.py` starts the engine with this layout (`NPU_DIR`, default `~/Projects/llm/npu`) and serves `/v1/chat/completions` on 127.0.0.1:8091; `deploy/npu-openai.service` is the systemd user unit.
+
 **KV cache** (`engine/npu_chatd3.c`):
 - Per layer K is `[KV][C][HD]`, V is stored transposed `[KV][HD][C+1]` (fp16), Qwen3-4B: 36 layers, KV=8, HD=128 → 147 KB per token.
 - Cache buffers are dma-buf allocations from `/dev/dma_heap/system` (`dbuf()`, line 49). They are bound to the graph inputs **once**, when a graph set is loaded, by passing the dma-buf fd in `BufferAttribute` (`load_set()`, lines 96–102). The decode and the prefill graphs of a tier share the same buffers. Neuron Runtime then uses the memory directly — the first version re-set (= copied) every input, i.e. the whole cache, before every token.
@@ -128,4 +140,4 @@ Needs the Qwen3-4B weights (`QWEN_DIR`), GPTQ output in `model/q4`, and the Neur
 
 ## Licensing
 
-Kernel patches: GPL-2.0 (drivers come from the ChromeOS kernel, GPL-2.0). Test/tools/engine/model scripts/server: GPL-2.0. `neuron_types.h`: Apache-2.0, fetch it yourself. Firmware and NeuroPilot libraries: proprietary MediaTek/Google, not redistributed.
+Kernel patches: GPL-2.0 (drivers come from the ChromeOS kernel, GPL-2.0). Test/tools/engine/model scripts/server: GPL-2.0. `neuron_types.h`: MediaTek, license in its header, not included — fetch it yourself. `test/include/android/hardware_buffer.h`: AOSP, Apache-2.0. Firmware and NeuroPilot libraries: proprietary MediaTek/Google, not redistributed.
