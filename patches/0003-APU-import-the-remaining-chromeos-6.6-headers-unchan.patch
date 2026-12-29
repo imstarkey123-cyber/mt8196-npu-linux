@@ -1,15 +1,17 @@
-From e2cfc54310a36a6da2dd893a3a514abc27617b6e Mon Sep 17 00:00:00 2001
-From: navi <navi@localhost>
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: imstarkey123-cyber
+ <253187043+imstarkey123-cyber@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 18:29:15 +0100
-Subject: [PATCH 3/7] =?UTF-8?q?APU:=20=D0=B8=D0=BC=D0=BF=D0=BE=D1=80=D1=82?=
- =?UTF-8?q?=20=D0=BE=D1=81=D1=82=D0=B0=D0=B2=D1=88=D0=B8=D1=85=D1=81=D1=8F?=
- =?UTF-8?q?=20=D0=B7=D0=B0=D0=B3=D0=BE=D0=BB=D0=BE=D0=B2=D0=BA=D0=BE=D0=B2?=
- =?UTF-8?q?=20chromeos-6.6=20=D0=B1=D0=B5=D0=B7=20=D0=B8=D0=B7=D0=BC=D0=B5?=
- =?UTF-8?q?=D0=BD=D0=B5=D0=BD=D0=B8=D0=B9?=
-MIME-Version: 1.0
-Content-Type: text/plain; charset=UTF-8
-Content-Transfer-Encoding: 8bit
+Subject: [PATCH] APU: import the remaining chromeos-6.6 headers unchanged
 
+Headers the drivers need that were missed in the first import
+(remoteproc IPI, APU memory, APUMMU, MVPU config, APU device).
+
+Source: ChromiumOS kernel, branch chromeos-6.6, commit 5136a7a28f5e
+(https://chromium.googlesource.com/chromiumos/third_party/kernel/+/5136a7a28f5ede573b6b2b03d243028445a452d5).
+Original code by MediaTek Inc., GPL-2.0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  include/linux/remoteproc/mtk_apu_ipi.h       |  82 ++++
  include/linux/soc/mediatek/apu_mem_def.h     |  52 ++
@@ -981,6 +983,3 @@ index 000000000..c79018f47
 +int apusys_mem_invalidate_kva(void *kva, uint32_t size);
 +
 +#endif
--- 
-2.47.3
-

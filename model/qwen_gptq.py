@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
 """qwen_gptq.py — sequential GPTQ (per-channel symmetric, act-order, MSE clip) for Qwen3, numpy only.
 
   qwen_gptq.py --model DIR --calib-text a.txt [b.txt ...] --out QDIR [--tokens 2048] [--bits 4]

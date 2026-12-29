@@ -1,0 +1,2 @@
+# server/, results/needle_tiers.py, test/chat.py (on the device)
+tokenizers==0.23.3

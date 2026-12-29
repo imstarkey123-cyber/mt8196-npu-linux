@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // qwen_run: greedy decoding of a Qwen3 model compiled into one DLA (one token per inference)
 //   qwen_run <model.dla> <emb.f16> <vocab.bin> <n_gen> <token ids of the prompt...>
 // DLA I/O (compiled with --suppress-input --suppress-output, so raw fp16):

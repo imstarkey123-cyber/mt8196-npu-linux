@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
+set -eo pipefail
 # build_part.sh NAME CTX FIRST LAST [extra qwen_graph args] -> out/NAME.dla (no head)
 cd "$(dirname "$(readlink -f "$0")")"; mkdir -p out
 N=$1; CTX=$2; F=$3; L=$4; shift 4

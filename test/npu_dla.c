@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_dla: load a DLA (compiled offline with MediaTek's Neuron compiler) and run it on the APU.
 //   npu_dla <model.dla> [in.bin] [out.bin] [iters]
 // Input: in.bin (raw bytes, padded input size) or zeros. Writes output to out.bin if given.

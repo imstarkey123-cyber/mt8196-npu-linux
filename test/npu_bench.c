@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_bench: fp16 vs int8 on the MediaTek APU (MDLA) through the Neuron Adapter C API.
 //
 //   npu_bench fc    <fp16|int8> M K N          one FULLY_CONNECTED, checked against the CPU

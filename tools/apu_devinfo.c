@@ -1,11 +1,13 @@
+// SPDX-License-Identifier: GPL-2.0
 // apu_devinfo: ask the APUSYS middleware (/dev/apusys) which devices exist and how many cores each has.
+// Build: gcc -O2 -I$KDIR/drivers/soc/mediatek/apusys/midware/2.0 -o apu_devinfo apu_devinfo.c   (KDIR = kernel tree with patches 0001-0005)
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
-#include "../../chromebook-linux/build/linux/drivers/soc/mediatek/apusys/midware/2.0/mdw_ioctl.h"
+#include "mdw_ioctl.h"	/* from the patched kernel tree, see the build line above */
 static const char *names[] = {"none","sample","mdla","vpu","edma","edma_lite?","mvpu","aps?","sample_rt?"};
 int main(void)
 {

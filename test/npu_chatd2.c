@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_chatd2: Qwen3 on the MediaTek NPU with a long context.
 //   npu_chatd2 dec_a.dla,dec_b.dla,... pre_a.dla,pre_b.dla,... emb.f16      env QC=<ctx>, QPT=<prefill tokens/call>
 // Two graph sets share one KV cache (dma-buf, bound once, zero copy):

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_chatd: keeps a Qwen3 model (split into DLA parts, see qwen_run.c) loaded on the MediaTek NPU and serves
 // a simple line protocol on stdin/stdout, keeping the KV cache between requests (multi-turn chat).
 //   npu_chatd a.dla,b.dla,c.dla emb.f16

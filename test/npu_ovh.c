@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_ovh tiny.dla NRT NITER — per-inference overhead: NRT runtimes of the same tiny graph, called round-robin
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,7 @@ static void *dbuf(size_t n, int *fd) { struct dma_heap_allocation_data d = { .le
 	if (ioctl(hf, DMA_HEAP_IOCTL_ALLOC, &d)) { perror("alloc"); exit(1); } *fd = d.fd; return mmap(0, d.len, PROT_READ | PROT_WRITE, MAP_SHARED, d.fd, 0); }
 int main(int argc, char **argv)
 {
+	if (argc < 4) { fprintf(stderr, "usage: %s tiny.dla NRT NITER\n", argv[0]); return 2; }
 	int n = atoi(argv[2]), it = atoi(argv[3]); hf = open("/dev/dma_heap/system", O_RDWR);
 	EnvOptions eo = { 1u << 2, 0, 0, false, false }; void *rt[256];
 	for (int i = 0; i < n; i++) {

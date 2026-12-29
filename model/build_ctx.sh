@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
+set -eo pipefail
 # build_ctx.sh PREFIX CTX [extra qwen_graph args] — g6 recipe with a different context; output out/PREFIX{A,B1,B2}.dla
 cd "$(dirname "$(readlink -f "$0")")"; mkdir -p out
 PFX=$1; CTX=$2; shift 2; EXTRA=("$@")

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
 """qwen_graph.py — build a Qwen3 single-token decode step as one TFLite graph for the MDLA.
 
   qwen_graph.py out.tflite --model DIR --scales scales.json [--layers N] [--ctx C] [--wbits 4]

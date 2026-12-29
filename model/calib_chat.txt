@@ -1,0 +1,42 @@
+<|im_start|>system
+You are a helpful assistant.<|im_end|>
+<|im_start|>user
+Какая столица Франции? Ответь одним предложением.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+Столица Франции — Париж.<|im_end|>
+<|im_start|>user
+Write a short Python function that reverses a string.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+Here is a simple function:
+
+def reverse(s):
+    return s[::-1]<|im_end|>
+<|im_start|>user
+Объясни простыми словами, что такое нейросетевой ускоритель.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+Нейросетевой ускоритель — это специальный блок процессора, который быстро выполняет умножения матриц, нужные нейросетям.<|im_end|>
+Ноутбук получил новое ядро Linux, и теперь нейросетевой ускоритель работает. Мы измерили скорость памяти, нашли ошибку в драйвере SMMU и исправили её. Следующий шаг — запустить языковую модель целиком на ускорителе и сравнить скорость с процессором.
+
+The history of computing is a story of steady miniaturization. Early machines filled entire rooms and consumed enormous amounts of power, yet they could perform only a few thousand operations per second. Today a laptop processor executes billions of instructions every second while drawing just a few watts. Much of this progress came from shrinking transistors, but architecture matters too: specialized accelerators for graphics, video and machine learning now sit beside general-purpose cores.
+
+def fibonacci(n):
+    a, b = 0, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+
+print([fibonacci(i) for i in range(10)])
+
+Вопрос: какая столица Франции? Ответ: Париж. Вопрос: сколько будет семь умножить на восемь? Ответ: пятьдесят шесть. Весной снег тает, реки разливаются, а птицы возвращаются с юга.

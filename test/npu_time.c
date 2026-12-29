@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_time model.dla NITER — time one DLA with zeroed dma-buf inputs/outputs bound once
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,7 @@ static void *dbuf(size_t n, int *fd) { struct dma_heap_allocation_data d = { .le
 	if (ioctl(hf, DMA_HEAP_IOCTL_ALLOC, &d)) { perror("alloc"); exit(1); } *fd = d.fd; void *p = mmap(0, d.len, PROT_READ | PROT_WRITE, MAP_SHARED, d.fd, 0); memset(p, 0, d.len); return p; }
 int main(int argc, char **argv)
 {
+	if (argc < 3) { fprintf(stderr, "usage: %s model.dla NITER\n", argv[0]); return 2; }
 	int it = atoi(argv[2]); hf = open("/dev/dma_heap/system", O_RDWR);
 	EnvOptions eo = { 1u << 2, 0, 0, false, false }; void *rt; size_t ni, no, tot = 0;
 	if (NeuronRuntime_create(&eo, &rt) || NeuronRuntime_loadNetworkFromFile(rt, argv[1])) { fprintf(stderr, "load fail\n"); return 1; }

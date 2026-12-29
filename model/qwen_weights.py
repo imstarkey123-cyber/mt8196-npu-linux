@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0
 """qwen_weights.py — read HF safetensors (bf16) without torch; random stand-in for tests."""
 import json
 import os

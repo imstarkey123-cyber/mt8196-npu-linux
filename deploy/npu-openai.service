@@ -1,9 +1,17 @@
+# systemd user unit for server/npu_openai.py: install to ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now npu-openai
+# NPU_DIR layout (see README, "Engine build and run"):
+#   lib/          ChromeOS loader + NeuroPilot libraries (extracted, not in this repo)
+#   qwen/         emb.f16, tokenizer.json, .venv (pip install -r server/requirements.txt)
+#   qwen4k/       compiled tier graphs {d,p}{4k,10k,16k}{A,B1,B2}.dla
+#   npu_chatd3    engine binary;  server/npu_openai.py  this server
 [Unit]
-Description=Local LLM gateway for Alpaca (Qwen3-4B on NPU + Ollama models), OpenAI-compatible, 127.0.0.1:8091
+Description=Local LLM gateway (Qwen3-4B on the NPU + Ollama models), OpenAI-compatible, 127.0.0.1:8091
 After=network.target
 
 [Service]
-ExecStart=%h/Projects/llm/npu/qwen/.venv/bin/python -u %h/Projects/llm/npu/server/npu_openai.py
+Environment=NPU_DIR=%h/Projects/llm/npu
+ExecStart=/bin/sh -c 'exec "$NPU_DIR/qwen/.venv/bin/python" -u "$NPU_DIR/server/npu_openai.py"'
 Restart=on-failure
 RestartSec=3
 KillMode=control-group

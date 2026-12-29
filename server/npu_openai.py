@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
 """npu_openai.py — one OpenAI-compatible endpoint for all local models of navi (for Alpaca's "OpenAI Compatible Instance").
 
   GET  /v1/models              Qwen3-4B on the NPU + every model of the local Ollama store
@@ -11,7 +12,7 @@ no thinking, num_ctx 16384, keep_alive 300 s. Memory: the NPU engine and a CPU m
 (switching backends unloads the other one, including models loaded by Alpaca's own managed Ollama).
 """
 import ast
-import base64, http.client, json, os, re, subprocess, sys, threading, time, uuid
+import http.client, json, os, re, subprocess, sys, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from tokenizers import Tokenizer
 
@@ -29,6 +30,9 @@ OLL_MODELS = os.environ.get("OLLAMA_MODELS", f"{HOME}/.var/app/com.jeffser.Alpac
 OLL_PORT = int(os.environ.get("GW_OLLAMA_PORT", "11436"))
 OLL_OTHER = [int(x) for x in os.environ.get("GW_OLLAMA_OTHER", "11435").split(",") if x]   # Alpaca's managed Ollama
 OLL_CTX = int(os.environ.get("GW_NUM_CTX", "16384")); OLL_KEEP = os.environ.get("GW_KEEP_ALIVE", "300s")
+_ob = f"{OLL_DIR}/bin/ollama"   # on navi bin/ollama is a wrapper script and the real binary is bin/ollama.real
+OLL_BIN = os.environ.get("GW_OLLAMA_BIN") or (_ob + ".real" if os.path.exists(_ob + ".real") else _ob)
+OLL_LOG = os.environ.get("GW_OLLAMA_LOG", "/tmp/npu_gw_ollama.log")
 
 tok = Tokenizer.from_file(f"{Q}/tokenizer.json")
 
@@ -136,7 +140,7 @@ def build_prompt(msgs, think=False):
         if role == "assistant":
             c = re.sub(r"<think>.*?</think>\s*", "", c, flags=re.S)
         elif role == "tool":
-            role, c = "user", "Результат инструмента:\n" + c
+            role, c = "user", "Tool result:\n" + c
         elif role not in ("system", "user"):
             role = "user"
         parts.append(f"<|im_start|>{role}\n{c}<|im_end|>\n")
@@ -177,7 +181,7 @@ class Ollama:
                 self.p.kill()
             env = dict(os.environ, OLLAMA_HOST=f"127.0.0.1:{OLL_PORT}", OLLAMA_MODELS=OLL_MODELS, OLLAMA_MAX_LOADED_MODELS="1",
                        OLLAMA_KEEP_ALIVE=OLL_KEEP, LLAMA_ARG_CHAT_TEMPLATE_KWARGS='{"reasoning_effort":"low"}')
-            self.p = subprocess.Popen([f"{OLL_DIR}/bin/ollama.real", "serve"], env=env, stdout=open("/tmp/npu_gw_ollama.log", "ab"), stderr=subprocess.STDOUT)
+            self.p = subprocess.Popen([OLL_BIN, "serve"], env=env, stdout=open(OLL_LOG, "ab"), stderr=subprocess.STDOUT)
             for _ in range(150):
                 if self.up(OLL_PORT): log(f"ollama started on port {OLL_PORT}"); return
                 time.sleep(0.1)
@@ -289,14 +293,14 @@ def chat_title(req):
     t = " ".join(t.split())
     sents = re.split(r"(?<=[.!?…])\s", t)
     t = sents[0]
-    for nxt in sents[1:]:                      # "Привет! Расскажи о себе": a greeting alone is a poor title
+    for nxt in sents[1:]:                      # "Hi! Tell me about yourself": a greeting alone is a poor title
         if len(t.strip(" .!?…")) >= 15:
             break
         t += " " + nxt
     t = t.strip(" .!?…:;,\"'«»")
     if len(t) > 40:
         t = t[:40].rsplit(" ", 1)[0] + "…"
-    return (t[:1].upper() + t[1:]) if t else "Новый чат"
+    return (t[:1].upper() + t[1:]) if t else "New chat"
 
 
 class H(BaseHTTPRequestHandler):
@@ -445,7 +449,7 @@ class H(BaseHTTPRequestHandler):
         schema = (rf.get("json_schema") or {}).get("schema") if rf.get("type") == "json_schema" else None
         if want_json:
             keys = list((schema or {}).get("properties", {}).keys()) or ["answer"]
-            hint = "Ответь только JSON-объектом с ключами " + ", ".join(f'"{k}"' for k in keys) + ", без пояснений."
+            hint = "Reply with a JSON object only, with the keys " + ", ".join(f'"{k}"' for k in keys) + ", no explanations."
             msgs = list(msgs) + [{"role": "system", "content": hint}]
         rid, created = "chatcmpl-" + uuid.uuid4().hex[:24], int(time.time())
         with E.lock:

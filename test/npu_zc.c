@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_zc: zero-copy experiment for the Qwen3 DLA parts (see npu_chatd.c).
 //   npu_zc a.dla,b.dla,c.dla emb.f16 NTOK      env ZC=0|1 (1 = dma-buf buffers bound once), SETEACH=0|1
 // Feeds a fixed token sequence, prints ms/token breakdown and argmax of each step (to compare modes).
@@ -59,6 +60,7 @@ static struct part P[8]; static int np;
 
 int main(int argc, char **argv)
 {
+	if (argc < 4) { fprintf(stderr, "usage: %s a.dla,b.dla,c.dla emb.f16 NTOK\n", argv[0]); return 2; }
 	ZC = envi("ZC", 0); int SETEACH = envi("SETEACH", !ZC);
 	int D = 2560, HD = 128, KV = 8, V = 151936, C = envi("QC", 511), NT = atoi(argv[3]);
 	double theta = 1000000;

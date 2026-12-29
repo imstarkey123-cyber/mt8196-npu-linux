@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
 """export_aux.py MODEL_DIR OUTDIR — emb.f16 (embedding table fp16) and vocab.bin (raw bytes per token id)."""
 import os
 import sys

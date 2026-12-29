@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
 # extract-blobs.sh — pull the proprietary APU firmware and NeuroPilot userspace out of a
 # ChromeOS ROOT-A filesystem image for board "navi", and verify them against BLOBS.sha256.
 #

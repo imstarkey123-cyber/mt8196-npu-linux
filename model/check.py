@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
 """check.py gen <model.tflite> <in.bin>          — make random input matching model.tflite.npz
    check.py cmp <model.tflite> <in.bin> <out.bin> — compare device output with numpy reference
 Reference = TFLite integer FC: acc = x·Wᵀ (zp 0, bias 0), y = clamp(round(acc * ws)) per layer

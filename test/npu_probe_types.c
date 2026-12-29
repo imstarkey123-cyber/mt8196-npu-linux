@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_probe_types: which operand type codes does Neuron 8.2.16 accept, and can a FULLY_CONNECTED
 // with such weights (packed 4-bit if size suggests so) be compiled for the MDLA?
 #include <stdio.h>
@@ -39,7 +40,7 @@ static const char *try_fc(int32_t wt, size_t wbytes, int perch)
 	NeuronSymmPerChannelQuantParams pc = {0, N, sc};
 	NeuronModel_create(&m);
 	if ((r = NeuronModel_addOperand(m, &tin))) { snprintf(msg, sizeof msg, "addOperand(in) %d", r); return msg; }
-	if ((r = NeuronModel_addOperand(m, &tw))) { snprintf(msg, sizeof msg, "addOperand(W) отклонён %d", r); NeuronModel_free(m); return msg; }
+	if ((r = NeuronModel_addOperand(m, &tw))) { snprintf(msg, sizeof msg, "addOperand(W) rejected %d", r); NeuronModel_free(m); return msg; }
 	if (perch && (r = NeuronModel_setOperandSymmPerChannelQuantParams(m, 1, &pc))) { snprintf(msg, sizeof msg, "perChannel %d", r); return msg; }
 	NeuronModel_addOperand(m, &tb); NeuronModel_addOperand(m, &ts); NeuronModel_addOperand(m, &tout);
 	if ((r = NeuronModel_setOperandValue(m, 1, w, wbytes))) { snprintf(msg, sizeof msg, "setValue(W,%zu B) %d", wbytes, r); NeuronModel_free(m); return msg; }
@@ -51,7 +52,7 @@ static const char *try_fc(int32_t wt, size_t wbytes, int perch)
 	NeuronModel_getSupportedOperationsForDevices(m, (const NeuronDevice *const *)&mdla, 1, &sup);
 	r = NeuronCompilation_createForDevices(m, (const NeuronDevice *const *)&mdla, 1, &c);
 	if (!r) r = NeuronCompilation_finish(c);
-	snprintf(msg, sizeof msg, "MDLA supported=%d, компиляция %s (%d)", sup, r ? "ОШИБКА" : "OK", r);
+	snprintf(msg, sizeof msg, "MDLA supported=%d, compile %s (%d)", sup, r ? "ERROR" : "OK", r);
 	NeuronModel_free(m); free(w); free(b);
 	return msg;
 }
@@ -60,23 +61,23 @@ int main(void)
 {
 	uint32_t n; Neuron_getDeviceCount(&n);
 	for (uint32_t i = 0; i < n; i++) { NeuronDevice *d; const char *nm; Neuron_getDevice(i, &d); NeuronDevice_getName(d, &nm); if (strstr(nm, "mdla")) mdla = d; }
-	printf("контроль: QUANT8_ASYMM веса: %s\n", try_fc(NEURON_TENSOR_QUANT8_ASYMM, N * K, 0));
-	printf("контроль: QUANT8_SYMM_PER_CHANNEL: %s\n", try_fc(NEURON_TENSOR_QUANT8_SYMM_PER_CHANNEL, N * K, 1));
+	printf("control: QUANT8_ASYMM weights: %s\n", try_fc(NEURON_TENSOR_QUANT8_ASYMM, N * K, 0));
+	printf("control: QUANT8_SYMM_PER_CHANNEL: %s\n", try_fc(NEURON_TENSOR_QUANT8_SYMM_PER_CHANNEL, N * K, 1));
 	int lo = getenv("TLO") ? atoi(getenv("TLO")) : 15, hi = getenv("THI") ? atoi(getenv("THI")) : 40;
 	for (int32_t t = lo; t <= hi; t++) {
 		for (int pk = 0; pk < 2; pk++) {
 			fflush(stdout);
 			pid_t p = fork();
-			if (!p) { printf("тип %2d, %s: %s\n", t, pk ? "байт на вес" : "4 бита    ", try_fc(t, pk ? N * K : N * K / 2, 0)); fflush(stdout); _exit(0); }
+			if (!p) { printf("type %2d, %s: %s\n", t, pk ? "byte/weight" : "4 bits     ", try_fc(t, pk ? N * K : N * K / 2, 0)); fflush(stdout); _exit(0); }
 			int st; waitpid(p, &st, 0);
-			if (!WIFEXITED(st)) printf("тип %2d, %s: ПАДЕНИЕ (сигнал %d)\n", t, pk ? "байт на вес" : "4 бита    ", WTERMSIG(st));
+			if (!WIFEXITED(st)) printf("type %2d, %s: CRASH (signal %d)\n", t, pk ? "byte/weight" : "4 bits     ", WTERMSIG(st));
 		}
 	}
 	/* extension operand types of com.mediatek.general_operation */
 	NeuronModel *m; NeuronModel_create(&m);
 	for (uint16_t t = 0; t < 0x0110; t++) {
 		int32_t code; int r = NeuronModel_getExtensionOperandType(m, "com.mediatek.general_operation", t, &code);
-		if (!r) printf("расширение: тип 0x%04x -> код операнда %d\n", t, code);
+		if (!r) printf("extension: type 0x%04x -> operand code %d\n", t, code);
 	}
 	return 0;
 }

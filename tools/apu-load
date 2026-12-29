@@ -1,9 +1,10 @@
 #!/bin/bash
-# apu-load — поэтапная ручная загрузка драйверов APU (NPU) с выводом dmesg после каждого шага.
-# Запуск: sudo apu-load   (лог: ~/Projects/llm/apu-load-<время>.log)
+# SPDX-License-Identifier: GPL-2.0
+# apu-load — load the APU (NPU) modules one by one and print the new dmesg lines after each step.
+# Usage: sudo apu-load   (log: ${APU_LOG_DIR:-/var/tmp}/apu-load-<time>.log)
 set -u
-[ "$EUID" -eq 0 ] || { echo "нужен sudo"; exit 1; }
-grep -q apu-reserve-memory /proc/iomem 2>/dev/null || ls /proc/device-tree/soc/remoteproc@19001000 >/dev/null 2>&1 || { echo "в DT нет узлов APU — загружено старое ядро/DTB"; exit 1; }
+[ "$EUID" -eq 0 ] || { echo "run as root (sudo)"; exit 1; }
+grep -q apu-reserve-memory /proc/iomem 2>/dev/null || ls /proc/device-tree/soc/remoteproc@19001000 >/dev/null 2>&1 || { echo "no APU nodes in the device tree — old kernel/DTB booted?"; exit 1; }
 LOG=${APU_LOG_DIR:-/var/tmp}/apu-load-$(date +%H%M%S).log
 exec > >(tee "$LOG") 2>&1
 mark() { echo "=== $*"; echo "apu-load: $*" > /dev/kmsg; }
@@ -13,13 +14,13 @@ step() {
   modprobe "$m"; local rc=$?
   sleep "${2:-1}"
   dmesg | tail -n +$((n0+1)) | grep -v "apu-load:"
-  [ $rc -eq 0 ] || { echo "!!! $m: код $rc — останавливаюсь"; exit 1; }
+  [ $rc -eq 0 ] || { echo "!!! $m: exit code $rc — stopping"; exit 1; }
 }
 dmesg | grep -iE "apu|19001000|4c000000|4c200000" | tail -20
 step mtk-apu-mailbox
 step governor_mtkeb
 step mtk_apu_top 2
-echo "--- SMMU APU:"; ls -d /sys/bus/platform/drivers/arm-smmu-v3/4c000000.iommu 2>/dev/null || echo "SMMU APU ещё не привязан"
+echo "--- APU SMMU:"; ls -d /sys/bus/platform/drivers/arm-smmu-v3/4c000000.iommu 2>/dev/null || echo "APU SMMU not bound yet"
 step mtk_apu_mem
 step mtk_apu_mdw
 step mtk_apu_mvpu
@@ -29,4 +30,4 @@ echo "--- remoteproc:"; for r in /sys/class/remoteproc/*; do echo "$r: $(cat $r/
 echo "--- rpmsg:"; ls /sys/bus/rpmsg/devices/ 2>/dev/null
 echo "--- /dev:"; ls -l /dev/apusys* /dev/apu* 2>/dev/null
 echo "--- devices_deferred:"; cat /sys/kernel/debug/devices_deferred 2>/dev/null | grep -iE "apu|iommu|19|4c" 
-echo "ГОТОВО, лог: $LOG"
+echo "DONE, log: $LOG"

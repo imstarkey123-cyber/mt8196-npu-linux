@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0
 """tfl.py — minimal TFLite flatbuffer builder (enough for a transformer decode graph).
 
 g = Graph()

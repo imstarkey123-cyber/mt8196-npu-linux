@@ -1,8 +1,9 @@
-From 087e02f560d18e90a28b151f264d81b32ba670a4 Mon Sep 17 00:00:00 2001
-From: navi <navi@localhost>
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: imstarkey123-cyber
+ <253187043+imstarkey123-cyber@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 19:03:47 +0100
-Subject: [PATCH 7/7] iommu/arm-smmu-v3: put the power vote taken in probe and
- on attach_prepare failure
+Subject: [PATCH] iommu/arm-smmu-v3: put the power vote taken in probe and on
+ attach_prepare failure
 
 arm_smmu_device_probe() took arm_smmu_rpm_get() but never dropped it on
 success (and on most error paths); attach_dev leaked it when
@@ -100,6 +101,3 @@ index 98c30bdc1..367735d0f 100644
  }
  
  static void arm_smmu_device_remove(struct platform_device *pdev)
--- 
-2.47.3
-

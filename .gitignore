@@ -6,7 +6,6 @@ firmware/
 *.so*
 *.ko
 npu_test
-test/include/neuron_types.h
 # local backups
 *.bak*
 *.v1

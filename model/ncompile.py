@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
 """ncompile.py — compile a model with MediaTek's nir-compilation-service and SAVE the DLA.
 
   ncompile.py <model.tflite|.mlir> <out.dla> [compiler options...]

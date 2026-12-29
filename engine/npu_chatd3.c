@@ -1,10 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_chatd3: Qwen3 on the MediaTek NPU with a long context and context tiers.
 //   npu_chatd3 emb.f16 C1:dec_a.dla,dec_b.dla,...:pre_a.dla,... [C2:...:...] ...     env QPT=<prefill tokens/call>
 // Tiers (ascending C): the engine runs on the smallest tier that fits the dialog and switches (moving the KV cache)
 // when it grows or when a new short dialog starts. A long prompt is prefilled tier by tier (cost grows with C). Only one tier's graphs are loaded at a time.
 // Two graph sets share one KV cache (dma-buf, bound once, zero copy):
 //   decode set  : 1 token per call;  prefill set: QPT tokens per call (left-padded last chunk).
-// Cache layout per layer: K [KV][C][HD], V transposed [KV][HD][C] (graph built with --ntok, kqvt layout).
+// Cache layout per layer: K [KV][C][HD], V transposed [KV][HD][C+1] (row padded by one; graph built with --ntok, kqvt layout).
 // stdin:  G <maxnew> <temp> <topk> <topp> <id>...   feed ids at the current position, then generate
 //         P <n>                                       truncate the context to n tokens (prefix reuse)
 //         R                                           reset (= P 0)

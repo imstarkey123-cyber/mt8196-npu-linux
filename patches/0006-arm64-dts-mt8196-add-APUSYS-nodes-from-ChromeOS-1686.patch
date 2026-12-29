@@ -1,8 +1,8 @@
-From a4b2c3a5af9dfd07612322df2bce8bbe816756d3 Mon Sep 17 00:00:00 2001
-From: navi <navi@localhost>
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: imstarkey123-cyber
+ <253187043+imstarkey123-cyber@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 18:40:45 +0100
-Subject: [PATCH 6/7] arm64: dts: mt8196: add APUSYS nodes from ChromeOS
- 16868.39.0
+Subject: [PATCH] arm64: dts: mt8196: add APUSYS nodes from ChromeOS 16868.39.0
 
 Reserved memory at 0x95000000, apusys_rv remoteproc with rpmsg
 children, apu_top_3, hw logger, apu_smmu, apu_mailbox, apummu,
@@ -291,6 +291,3 @@ index c4cdc13d3..f09cd3f0e 100644
  #include "mt8196-downstream.dtsi"
  #include "mt8196-iommu.dtsi"
 +#include "mt8196-apusys.dtsi"
--- 
-2.47.3
-

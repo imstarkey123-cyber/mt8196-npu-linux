@@ -1,5 +1,6 @@
-// npu_test: проверка NPU (MediaTek APU) через Neuron Adapter C API.
-// Использование: npu_test [dev_substr] [K] [N]   (по умолчанию mdla 4096 4096)
+// SPDX-License-Identifier: GPL-2.0
+// npu_test: check the NPU (MediaTek APU) through the Neuron Adapter C API.
+// Usage: npu_test [dev_substr] [K] [N]   (default: mdla 4096 4096)
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,9 +33,9 @@ int NeuronExecution_setInput(NeuronExecution *e, int32_t i, const NeuronOperandT
 int NeuronExecution_setOutput(NeuronExecution *e, int32_t i, const NeuronOperandType *t, void *b, size_t len);
 int NeuronExecution_compute(NeuronExecution *e);
 
-#define CK(x) do { int _r = (x); if (_r) { fprintf(stderr, "ОШИБКА %d: %s (строка %d)\n", _r, #x, __LINE__); return -1; } } while (0)
+#define CK(x) do { int _r = (x); if (_r) { fprintf(stderr, "ERROR %d: %s (line %d)\n", _r, #x, __LINE__); return -1; } } while (0)
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
-static NeuronDevice *dev; static const char *devname = "(по умолчанию)";
+static NeuronDevice *dev; static const char *devname = "(default)";
 
 static int compile(NeuronModel *m, NeuronCompilation **c)
 {
@@ -45,7 +46,7 @@ static int compile(NeuronModel *m, NeuronCompilation **c)
 	return 0;
 }
 
-/* out[M,N] = in[M,K] * W[N,K]^T + b ; fp32 операнды, вычисление fp16 (relax) */
+/* out[M,N] = in[M,K] * W[N,K]^T + b ; fp32 operands, computed in fp16 (relax) */
 static int fc_test(uint32_t M, uint32_t K, uint32_t N, int iters, int check)
 {
 	NeuronModel *m; NeuronCompilation *c; NeuronExecution *e;
@@ -77,7 +78,7 @@ static int fc_test(uint32_t M, uint32_t K, uint32_t N, int iters, int check)
 	CK(NeuronExecution_create(c, &e));
 	CK(NeuronExecution_setInput(e, 0, NULL, in, sizeof(float) * M * K));
 	CK(NeuronExecution_setOutput(e, 0, NULL, out, sizeof(float) * M * N));
-	CK(NeuronExecution_compute(e)); /* прогрев */
+	CK(NeuronExecution_compute(e)); /* warm-up */
 	t0 = now();
 	for (int i = 0; i < iters; i++) CK(NeuronExecution_compute(e));
 	double dt = (now() - t0) / iters;
@@ -92,9 +93,9 @@ static int fc_test(uint32_t M, uint32_t K, uint32_t N, int iters, int check)
 			if (fabs(s) > maxref) maxref = fabs(s);
 		}
 	}
-	printf("FC M=%-4u K=%u N=%u: компиляция %.2f с, %.3f мс/запуск, %.1f GFLOPS, веса fp16 %.1f ГБ/с%s",
+	printf("FC M=%-4u K=%u N=%u: compile %.2f s, %.3f ms/run, %.1f GFLOPS, fp16 weights %.1f GB/s%s",
 	       M, K, N, tc, dt * 1e3, 2.0 * M * K * N / dt / 1e9, 2.0 * K * N / dt / 1e9, check ? "" : "\n");
-	if (check) printf(", макс. ошибка %.4f (макс. |y| %.2f) %s\n", maxerr, maxref, maxerr < 0.02 * maxref + 1e-3 ? "OK" : "РАСХОЖДЕНИЕ");
+	if (check) printf(", max error %.4f (max |y| %.2f) %s\n", maxerr, maxref, maxerr < 0.02 * maxref + 1e-3 ? "OK" : "MISMATCH");
 	NeuronExecution_free(e); NeuronCompilation_free(c); NeuronModel_free(m);
 	free(in); free(w); free(b); free(out);
 	return 0;
@@ -121,7 +122,7 @@ static int add_test(void)
 	CK(NeuronExecution_setOutput(e, 0, NULL, o, sizeof o));
 	CK(NeuronExecution_compute(e));
 	double me = 0; for (int i = 0; i < 1024; i++) { double d2 = fabs(o[i] - (a[i] + bb[i])); if (d2 > me) me = d2; }
-	printf("ADD 1x1024: o[0]=%.2f o[1023]=%.2f, макс. ошибка %.3f %s\n", o[0], o[1023], me, me < 1.0 ? "OK" : "РАСХОЖДЕНИЕ");
+	printf("ADD 1x1024: o[0]=%.2f o[1023]=%.2f, max error %.3f %s\n", o[0], o[1023], me, me < 1.0 ? "OK" : "MISMATCH");
 	NeuronExecution_free(e); NeuronCompilation_free(c); NeuronModel_free(m);
 	return 0;
 }
@@ -137,10 +138,10 @@ int main(int argc, char **argv)
 	for (uint32_t i = 0; i < n; i++) {
 		NeuronDevice *d; const char *nm = "?";
 		if (Neuron_getDevice(i, &d) == 0) NeuronDevice_getName(d, &nm);
-		printf("  устройство %u: %s\n", i, nm);
+		printf("  device %u: %s\n", i, nm);
 		if (!dev && strcmp(want, "auto") && strstr(nm, want)) { dev = d; devname = nm; }
 	}
-	printf("выбрано: %s\n", devname);
+	printf("selected: %s\n", devname);
 	if (add_test()) return 1;
 	if (fc_test(1, K, N, 50, 1)) return 1;
 	if (fc_test(16, K, N, 30, 1)) return 1;

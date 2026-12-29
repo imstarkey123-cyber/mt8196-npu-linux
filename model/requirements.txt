@@ -1,0 +1,6 @@
+# model/ (graph build, GPTQ, offline compile) — versions used here
+numpy==2.5.5
+flatbuffers==26.12.11
+tflite==2.18.0
+tokenizers==0.23.3
+requests==2.34.2

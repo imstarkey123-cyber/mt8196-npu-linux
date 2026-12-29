@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
 """prompt_ids.py "question" — print token ids of a Qwen3 chat prompt (non-thinking mode)."""
 import sys, os
 from tokenizers import Tokenizer

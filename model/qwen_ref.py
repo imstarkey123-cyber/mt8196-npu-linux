@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
 """qwen_ref.py — numpy reference of Qwen3 over a whole token sequence (layer by layer, low RAM).
 
   qwen_ref.py --model DIR --text FILE [--wbits 16|8|4] [--wbits-attn N] [--wbits-head N]

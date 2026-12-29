@@ -1,14 +1,19 @@
-From a592374a789f20c25997f68285ce0dad0605116f Mon Sep 17 00:00:00 2001
-From: navi <navi@localhost>
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: imstarkey123-cyber
+ <253187043+imstarkey123-cyber@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 18:28:36 +0100
-Subject: [PATCH 2/7] =?UTF-8?q?APU:=20=D0=BF=D0=BE=D0=B4=D0=BA=D0=BB=D1=8E?=
- =?UTF-8?q?=D1=87=D0=B5=D0=BD=D0=B8=D0=B5=20=D0=BA=20Kconfig/Makefile,=20S?=
- =?UTF-8?q?MC=200x51E,=20=D0=B1=D0=B5=D0=B7=20DEVFREQ=5FGOV=5FMTKEB=20?=
- =?UTF-8?q?=D0=B8=20DEVICE=5FMODULES=5FREL=5FDIR?=
-MIME-Version: 1.0
-Content-Type: text/plain; charset=UTF-8
-Content-Transfer-Encoding: 8bit
+Subject: [PATCH] APU: hook the imported drivers into Kconfig/Makefile, add SMC
+ 0x51E
 
+- Add the Kconfig entries and Makefile lines for apusys, the APU
+  remoteproc and mtk-apu-mailbox.
+- Drop "select DEVFREQ_GOV_MTKEB": the governor is not in this tree
+  yet (added as a module later in the series).
+- Drop $(DEVICE_MODULES_REL_DIR) from the include paths: it belongs to
+  the Android out-of-tree module layout.
+- Define MTK_SIP_APUSYS_CONTROL (SMC 0x51E), as in TF-A mtk_sip_def.h.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  drivers/mailbox/Kconfig                  |  9 +++++++++
  drivers/mailbox/Makefile                 |  2 ++
@@ -175,6 +180,3 @@ index 6844ae5fe..db38531ee 100644
  /* DVFSRC SMC calls */
  #define MTK_SIP_DVFSRC_VCOREFS_CONTROL	MTK_SIP_SMC_CMD(0x506)
  
--- 
-2.47.3
-

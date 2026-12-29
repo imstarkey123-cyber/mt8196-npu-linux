@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0
 // npu_rt: run a .dla compiled offline (MediaTek Neuron compiler / ncc-tflite) through the
 // Neuron *Runtime* API (libneuron_runtime.so), which loads raw DLA files.
 //   npu_rt <model.dla> [in.bin|-] [out.bin|-] [iters]

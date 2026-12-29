@@ -1,4 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0
 // apu_maptest: allocate dma-bufs from /dev/dma_heap/system and map them into the APU through the
+// Build: gcc -O2 -I$KDIR/drivers/soc/mediatek/apusys/midware/2.0 -o apu_maptest apu_maptest.c   (KDIR = kernel tree with patches 0001-0005)
 // mdw MEM ioctl, to find the APU address-space limit. Usage: apu_maptest <flags> <MiB> [<MiB> ...]
 //   flags: 0 = default (CODE mem device), 4 = F_MDW_MEM_HIGHADDR (DATA mem device), 2 = 32BIT
 #include <stdio.h>
@@ -10,7 +12,7 @@
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <linux/dma-heap.h>
-#include "../../chromebook-linux/build/linux/drivers/soc/mediatek/apusys/midware/2.0/mdw_ioctl.h"
+#include "mdw_ioctl.h"	/* from the patched kernel tree, see the build line above */
 int main(int argc, char **argv)
 {
 	if (argc < 3) return 2;
