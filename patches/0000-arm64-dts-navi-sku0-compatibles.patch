@@ -1,0 +1,17 @@
+From: navi <navi@localhost>
+Subject: [PATCH] arm64: dts: mt8196-navi-sku0: match the other navi SKU compatibles
+
+Depthcharge picks the DTB by SKU compatible; list the SKUs that use
+the sku0 hardware so one DTB boots them.
+---
+--- a/arch/arm64/boot/dts/mediatek/mt8196-rauru-navi-sku0.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8196-rauru-navi-sku0.dts
+@@ -9,7 +9,7 @@
+ 
+ / {
+ 	chassis-type = "laptop";
+-	compatible = "google,navi-sku0", "google,navi", "mediatek,mt8196";
++	compatible = "google,navi-sku0", "google,navi-sku3", "google,navi-sku4", "google,navi-sku6", "google,navi-sku8", "google,navi-sku9", "google,navi", "mediatek,mt8196";
+ 	model = "Google Navi SKU0";
+ };
+ 

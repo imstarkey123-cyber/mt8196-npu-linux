@@ -1,0 +1,9 @@
+# proprietary / build outputs — never commit
+out/
+lib/
+firmware/
+*.img
+*.so*
+*.ko
+npu_test
+test/include/neuron_types.h

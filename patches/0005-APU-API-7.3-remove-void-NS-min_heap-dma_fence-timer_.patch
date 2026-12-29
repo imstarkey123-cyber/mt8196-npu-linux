@@ -1,0 +1,2013 @@
+From ad435094e8302422a2bc334fd90e22172e906415 Mon Sep 17 00:00:00 2001
+From: navi <navi@localhost>
+Date: Wed, 23 Dec 2026 18:35:31 +0100
+Subject: [PATCH 5/7] =?UTF-8?q?APU:=20=D0=BF=D0=B5=D1=80=D0=B5=D0=BD=D0=BE?=
+ =?UTF-8?q?=D1=81=20=D0=BD=D0=B0=20API=207.3=20(remove=20void,=20NS-=D1=81?=
+ =?UTF-8?q?=D1=82=D1=80=D0=BE=D0=BA=D0=B8,=20min=5Fheap,=20dma=5Ffence,=20?=
+ =?UTF-8?q?timer=5Fdelete,=20includes),=20MTKEB=20=D0=BA=D0=B0=D0=BA=20?=
+ =?UTF-8?q?=D0=BC=D0=BE=D0=B4=D1=83=D0=BB=D1=8C,=20=D0=BF=D0=B0=D0=BC?=
+ =?UTF-8?q?=D1=8F=D1=82=D1=8C=20APU=20=D1=87=D0=B5=D1=80=D0=B5=D0=B7=20dma?=
+ =?UTF-8?q?=5Falloc=5Fnoncontiguous=20=D0=B2=D0=BC=D0=B5=D1=81=D1=82=D0=BE?=
+ =?UTF-8?q?=20Android=20dma=5Fheap,=20=D0=B7=D0=B0=D0=B3=D0=BB=D1=83=D1=88?=
+ =?UTF-8?q?=D0=BA=D0=B8=20=D0=BF=D1=83=D0=BB=D0=B0=20MVPU?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ drivers/devfreq/Kconfig                       |   9 +
+ drivers/devfreq/Makefile                      |   1 +
+ drivers/devfreq/governor_mtkeb.c              |  88 ++++
+ .../mediatek_apusys/mtk_apu_hw_logger.c       |   4 +-
+ .../remoteproc/mediatek_apusys/mtk_apu_ipi.c  |  11 +-
+ .../mediatek_apusys/mtk_apu_rproc.c           |   8 +-
+ drivers/soc/mediatek/apusys/Kconfig           |   2 +
+ .../mediatek/apusys/apu_mem/apu_mem_export.c  | 396 +++++++++---------
+ .../apusys/apu_mem/apummu/common/apummu_drv.c |   5 +-
+ .../apu_mem/apummu/common/apummu_export.c     |   2 +-
+ .../apusys/apu_mem/apummu/common/apummu_mem.c |  68 ++-
+ .../apu_mem/apummu/platform/apummu_plat.c     |   1 +
+ .../apusys/midware/2.0/cmd/mdw_cmd_v3.c       |   4 +-
+ .../apusys/midware/2.0/cmd/mdw_cmd_v4.c       |  13 +-
+ drivers/soc/mediatek/apusys/midware/2.0/mdw.h |   2 +-
+ .../soc/mediatek/apusys/midware/2.0/mdw_dev.c |   5 +-
+ .../soc/mediatek/apusys/midware/2.0/mdw_drv.c |   3 +-
+ .../soc/mediatek/apusys/midware/2.0/mdw_mem.c |   8 +-
+ .../apusys/midware/2.0/mdw_mem_aram.c         |   4 +-
+ .../mediatek/apusys/midware/2.0/mdw_mem_dma.c |   5 +-
+ .../mediatek/apusys/midware/2.0/mdw_mem_drv.c |   9 +-
+ .../mediatek/apusys/midware/2.0/mdw_mem_rsc.c |   2 +-
+ .../mediatek/apusys/midware/2.0/mdw_util.c    |   1 +
+ .../apusys/midware/2.0/rv/mdw_rv_dev.c        |   2 +-
+ .../mediatek/apusys/mvpu/common/mvpu_config.c | 366 ++++++++--------
+ .../mediatek/apusys/mvpu/common/mvpu_driver.c | 365 ++++++++--------
+ .../apusys/mvpu/platform/v2/2.5/mvpu25_sec.c  |  13 +-
+ .../apusys/power/mtk_apu_pwr_ipi_tx.c         |   2 +-
+ .../mediatek/apusys/power/mtk_aputop_drv.c    |   7 +-
+ .../apusys/power/platform/mt8196_aputop.c     |   1 +
+ include/linux/devfreq.h                       |   1 +
+ include/linux/remoteproc/mtk_apu_ipi.h        |   3 +
+ include/linux/soc/mediatek/apummu_mem_def.h   |   1 +
+ 33 files changed, 762 insertions(+), 650 deletions(-)
+ create mode 100644 drivers/devfreq/governor_mtkeb.c
+
+diff --git a/drivers/devfreq/Kconfig b/drivers/devfreq/Kconfig
+index c999c4a1e..d29bac2d0 100644
+--- a/drivers/devfreq/Kconfig
++++ b/drivers/devfreq/Kconfig
+@@ -73,6 +73,15 @@ config DEVFREQ_GOV_PASSIVE
+ 	  through sysfs entries. The passive governor recommends that
+ 	  devfreq device uses the OPP table to get the frequency/voltage.
+ 
++config DEVFREQ_GOV_MTKEB
++	tristate "MTKEB"
++	help
++	  Let MTK EB hardware control the frequency by itself, and start
++	  the devfreq monitor to update the frequency and statistics
++	  periodically. This governor always returns UINT_MAX as
++	  frequency. The device should set the floor frequency as upper
++	  limit and returns the current frequency.
++
+ comment "DEVFREQ Drivers"
+ 
+ config ARM_EXYNOS_BUS_DEVFREQ
+diff --git a/drivers/devfreq/Makefile b/drivers/devfreq/Makefile
+index 404179d79..835ed0e83 100644
+--- a/drivers/devfreq/Makefile
++++ b/drivers/devfreq/Makefile
+@@ -5,6 +5,7 @@ obj-$(CONFIG_DEVFREQ_GOV_SIMPLE_ONDEMAND)	+= governor_simpleondemand.o
+ obj-$(CONFIG_DEVFREQ_GOV_PERFORMANCE)	+= governor_performance.o
+ obj-$(CONFIG_DEVFREQ_GOV_POWERSAVE)	+= governor_powersave.o
+ obj-$(CONFIG_DEVFREQ_GOV_USERSPACE)	+= governor_userspace.o
++obj-$(CONFIG_DEVFREQ_GOV_MTKEB)	+= governor_mtkeb.o
+ obj-$(CONFIG_DEVFREQ_GOV_PASSIVE)	+= governor_passive.o
+ 
+ # DEVFREQ Drivers
+diff --git a/drivers/devfreq/governor_mtkeb.c b/drivers/devfreq/governor_mtkeb.c
+new file mode 100644
+index 000000000..d218f4624
+--- /dev/null
++++ b/drivers/devfreq/governor_mtkeb.c
+@@ -0,0 +1,88 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * linux/drivers/devfreq/governor_mtkeb.c
++ *
++ * Copyright 2025 Google LLC.
++ *
++ * The mtkeb governor always returns DEVFREQ_MAX_FREQ just like the
++ * performance governor. The device is expected to control the
++ * frequency by itself, while set the target frequency as an upper limit
++ * to account for software throttling.
++ * This governor also starts the devfreq monitor to update the device
++ * status for throttling purpose.
++ */
++
++#include <linux/devfreq.h>
++#include <linux/module.h>
++#include <linux/devfreq-governor.h>	/* navi: в 7.x governor.h переехал */
++
++static int devfreq_mtkeb_func(struct devfreq *df,
++				    unsigned long *freq)
++{
++	int ret;
++
++	ret = devfreq_update_stats(df);
++	if (ret)
++		return ret;
++
++	*freq = DEVFREQ_MAX_FREQ;
++
++	return 0;
++}
++
++static int devfreq_mtkeb_handler(struct devfreq *devfreq,
++					unsigned int event, void *data)
++{
++	switch (event) {
++	case DEVFREQ_GOV_START:
++		devfreq_monitor_start(devfreq);
++		break;
++
++	case DEVFREQ_GOV_STOP:
++		devfreq_monitor_stop(devfreq);
++		break;
++
++	case DEVFREQ_GOV_UPDATE_INTERVAL:
++		devfreq_update_interval(devfreq, (unsigned int *)data);
++		break;
++
++	case DEVFREQ_GOV_SUSPEND:
++		devfreq_monitor_suspend(devfreq);
++		break;
++
++	case DEVFREQ_GOV_RESUME:
++		devfreq_monitor_resume(devfreq);
++		break;
++
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++
++static struct devfreq_governor devfreq_mtkeb = {
++	.name = DEVFREQ_GOV_MTKEB,
++	.get_target_freq = devfreq_mtkeb_func,
++	.event_handler = devfreq_mtkeb_handler,
++};
++
++static int __init devfreq_mtkeb_init(void)
++{
++	return devfreq_add_governor(&devfreq_mtkeb);
++}
++subsys_initcall(devfreq_mtkeb_init);
++
++static void __exit devfreq_mtkeb_exit(void)
++{
++	int ret;
++
++	ret = devfreq_remove_governor(&devfreq_mtkeb);
++	if (ret)
++		pr_err("%s: failed remove governor %d\n", __func__, ret);
++
++	return;
++}
++module_exit(devfreq_mtkeb_exit);
++MODULE_LICENSE("GPL");
+diff --git a/drivers/remoteproc/mediatek_apusys/mtk_apu_hw_logger.c b/drivers/remoteproc/mediatek_apusys/mtk_apu_hw_logger.c
+index 753bff30d..f23038188 100644
+--- a/drivers/remoteproc/mediatek_apusys/mtk_apu_hw_logger.c
++++ b/drivers/remoteproc/mediatek_apusys/mtk_apu_hw_logger.c
+@@ -28,6 +28,7 @@
+ #include <linux/soc/mediatek/mtk_sip_svc.h>
+ 
+ #include "mtk_apu_rproc.h"
++#include <linux/of_platform.h>
+ 
+ #define APUSYS_HWLOGR_DIR	"apusys_logger"
+ #define HWLOG_DEV_NAME		"apu_hw_logger"
+@@ -1123,7 +1124,7 @@ static int hw_logger_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int hw_logger_remove(struct platform_device *pdev)
++static void hw_logger_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mtk_apu_hw_logger *hw_logger_data = dev_get_drvdata(dev);
+@@ -1139,7 +1140,6 @@ static int hw_logger_remove(struct platform_device *pdev)
+ 
+ 	hw_logger_buf_free(dev, hw_logger_data);
+ 
+-	return 0;
+ }
+ 
+ static void hw_logger_shutdown(struct platform_device *pdev)
+diff --git a/drivers/remoteproc/mediatek_apusys/mtk_apu_ipi.c b/drivers/remoteproc/mediatek_apusys/mtk_apu_ipi.c
+index 4f54818f3..c57e2a86b 100644
+--- a/drivers/remoteproc/mediatek_apusys/mtk_apu_ipi.c
++++ b/drivers/remoteproc/mediatek_apusys/mtk_apu_ipi.c
+@@ -285,7 +285,7 @@ static void mtk_apu_init_ipi_bottom_handler(void *data, unsigned int len, void *
+ 
+ static void mtk_apu_ipi_bottom_handle(struct mbox_client *cl, void *mssg)
+ {
+-	struct mtk_apu *apu = container_of(cl, struct mtk_apu, cl);
++	struct mtk_apu *apu = container_of(cl, struct mtk_apu, acl.cl);
+ 	int id, len;
+ 
+ 	struct device *dev = apu->dev;
+@@ -343,7 +343,7 @@ static void mtk_apu_ipi_bottom_handle(struct mbox_client *cl, void *mssg)
+ 
+ static void mtk_apu_ipi_handle_rx(struct mbox_client *cl, void *mssg)
+ {
+-	struct mtk_apu *apu = container_of(cl, struct mtk_apu, cl);
++	struct mtk_apu *apu = container_of(cl, struct mtk_apu, acl.cl);
+ 	struct mtk_share_obj *recv_obj = apu->recv_buf;
+ 	struct mtk_apu_mbox_hdr *hdr = mssg;
+ 	u32 calc_csum;
+@@ -393,12 +393,13 @@ static void mtk_apu_ipi_handle_rx(struct mbox_client *cl, void *mssg)
+ 	apu->ipi_task.len = hdr->len;
+ }
+ 
+-static int mtk_apu_send_ipi(struct platform_device *pdev, u32 id, void *buf,
++static int mtk_apu_send_ipi(struct platform_device *pdev, u32 id, const void *buf,
+ 			    unsigned int len, unsigned int wait)
+ {
+ 	struct mtk_apu *apu = platform_get_drvdata(pdev);
+ 
+-	return mtk_apu_ipi_send(apu, id, buf, len, wait);
++	/* navi: в 7.x send_ipi принимает const; mtk_apu_ipi_send буфер только читает */
++	return mtk_apu_ipi_send(apu, id, (void *)buf, len, wait);
+ }
+ 
+ static int mtk_apu_register_ipi(struct platform_device *pdev, u32 id,
+@@ -470,7 +471,7 @@ static void mtk_apu_remove_rpmsg_subdev(struct mtk_apu *apu)
+ 
+ static void mtk_apu_ipi_tx_done(struct mbox_client *cl, void *msg, int ret)
+ {
+-	struct mtk_apu *apu = container_of(cl, struct mtk_apu, cl);
++	struct mtk_apu *apu = container_of(cl, struct mtk_apu, acl.cl);
+ 
+ 	if (ret < 0)
+ 		dev_err(apu->dev, "tx not complete: sent:0x%p, ret:%d\n", msg, ret);
+diff --git a/drivers/remoteproc/mediatek_apusys/mtk_apu_rproc.c b/drivers/remoteproc/mediatek_apusys/mtk_apu_rproc.c
+index 93989a197..8b4137e1b 100644
+--- a/drivers/remoteproc/mediatek_apusys/mtk_apu_rproc.c
++++ b/drivers/remoteproc/mediatek_apusys/mtk_apu_rproc.c
+@@ -18,6 +18,8 @@
+ #include <linux/remoteproc/mtk_apu_hw_logger.h>
+ #include <linux/soc/mediatek/mtk_sip_svc.h>
+ #include "mtk_apu_rproc.h"
++#include <linux/of_platform.h>
++#include <linux/platform_device.h>
+ 
+ #define MTK_APU_RUN_WAIT_CNT	(3)
+ #define MTK_APU_RUN_TIMEOUT	(10000)
+@@ -545,9 +547,9 @@ static int mtk_apu_rproc_init(void)
+ 	return ret;
+ }
+ 
+-MODULE_IMPORT_NS(MTK_APU_PWR);
+-MODULE_IMPORT_NS(MTK_APU_MDW);
+-MODULE_IMPORT_NS(MTK_APU_MVPU);
++MODULE_IMPORT_NS("MTK_APU_PWR");
++MODULE_IMPORT_NS("MTK_APU_MDW");
++MODULE_IMPORT_NS("MTK_APU_MVPU");
+ 
+ MODULE_SOFTDEP("pre: mtk-apu-mailbox");
+ 
+diff --git a/drivers/soc/mediatek/apusys/Kconfig b/drivers/soc/mediatek/apusys/Kconfig
+index 35e0d48e8..64fc48de0 100644
+--- a/drivers/soc/mediatek/apusys/Kconfig
++++ b/drivers/soc/mediatek/apusys/Kconfig
+@@ -7,6 +7,8 @@ config MTK_APUSYS_SUPPORT
+ 	select MAILBOX
+ 	select MTK_APU_MBOX
+ 	select MTK_SCP
++	select PM_DEVFREQ
++	select DEVFREQ_GOV_MTKEB
+ 	help
+ 	  Enable Mediatek APUSYS feature for centralize control.
+ 	  Middleware and APU scheduler will control memory,
+diff --git a/drivers/soc/mediatek/apusys/apu_mem/apu_mem_export.c b/drivers/soc/mediatek/apusys/apu_mem/apu_mem_export.c
+index 42bc8773f..5681dd444 100644
+--- a/drivers/soc/mediatek/apusys/apu_mem/apu_mem_export.c
++++ b/drivers/soc/mediatek/apusys/apu_mem/apu_mem_export.c
+@@ -1,198 +1,198 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright (c) 2020 MediaTek Inc.
+- */
+-
+-#include <linux/printk.h>
+-#include <linux/errno.h>
+-
+-#include "linux/soc/mediatek/apu_mem_export.h"
+-#include "linux/soc/mediatek/apummu_export.h"
+-
+-struct apu_mem_op_set {
+-	struct apu_mem_export_ops *apu_mem_ops;
+-	bool is_OP_init;
+-};
+-
+-static struct apu_mem_op_set apu_mem_plat_op_set;
+-
+-#define APU_MEM_LOG_ERR(x, args...) \
+-	pr_info("[APU_MEM][error] %s " x, __func__, ##args)
+-
+-int apu_mem_op_init(struct apu_mem_export_ops *apu_mem_init_ops)
+-{
+-	if (apu_mem_plat_op_set.is_OP_init) {
+-		APU_MEM_LOG_ERR("apu_mem op already init!!\n");
+-		return -EACCES;
+-	}
+-
+-	apu_mem_plat_op_set.apu_mem_ops = apu_mem_init_ops;
+-
+-	apu_mem_plat_op_set.is_OP_init = true;
+-	return 0;
+-}
+-
+-/* Common API */
+-int apu_mem_alloc(uint32_t type, uint32_t size, uint64_t *addr, uint32_t *sid)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_alloc == NULL) {
+-		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
+-		return -EACCES;
+-	}
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_alloc(type, size, addr, sid);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_alloc, MTK_APU_MEM);
+-
+-int apu_mem_free(uint32_t sid)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_free == NULL) {
+-		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
+-		return -EACCES;
+-	}
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_free(sid);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_free, MTK_APU_MEM);
+-
+-int apu_mem_import(uint64_t session, uint32_t sid)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_import == NULL) {
+-		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
+-		return -EACCES;
+-	}
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_import(session, sid);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_import, MTK_APU_MEM);
+-
+-int apu_mem_unimport(uint64_t session, uint32_t sid)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_unimport == NULL) {
+-		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
+-		return -EACCES;
+-	}
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_unimport(session, sid);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_unimport, MTK_APU_MEM);
+-
+-int apu_mem_map(uint64_t session, uint32_t sid, uint64_t *addr)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_map == NULL) {
+-		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
+-		return -EACCES;
+-	}
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_map(session, sid, addr);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_map, MTK_APU_MEM);
+-
+-int apu_mem_unmap(uint64_t session, uint32_t sid)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_unmap == NULL) {
+-		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
+-		return -EACCES;
+-	}
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_unmap(session, sid);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_unmap, MTK_APU_MEM);
+-
+-/* Reviser only API */
+-int apu_mem_rvs_get_vlm(uint32_t request_size, bool force, unsigned long *ctx, uint32_t *tcm_size)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_vlm == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_vlm(request_size, force,
+-		ctx, tcm_size);
+-}
+-
+-int apu_mem_rvs_free_vlm(uint32_t ctx)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_free_vlm == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_free_vlm(ctx);
+-}
+-
+-int apu_mem_rvs_set_context(int type, int index, uint8_t ctx)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_set_context == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_set_context(type, index, ctx);
+-}
+-
+-int apu_mem_rvs_get_resource_vlm(uint32_t *addr, uint32_t *size)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_resource_vlm == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_resource_vlm(addr, size);
+-}
+-
+-int apu_mem_rvs_get_pool_size(uint32_t type, uint32_t *size)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_pool_size == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_pool_size(type, size);
+-}
+-
+-/* APUMMU only API */
+-int apu_mem_map_iova(uint32_t type, uint64_t session, uint64_t device_va,
+-			uint64_t buf_size, uint64_t *eva)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_map_iova == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_map_iova(type, session,
+-		device_va, buf_size, eva);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_map_iova, MTK_APU_MEM);
+-
+-int apu_mem_iova_decode(uint64_t eva, uint64_t *iova)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_iova_decode == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_iova_decode(eva, iova);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_iova_decode, MTK_APU_MEM);
+-
+-int apu_mem_unmap_iova(uint64_t session, uint64_t device_va, uint32_t buf_size)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_unmap_iova == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_unmap_iova(session, device_va, buf_size);
+-}
+-
+-int apu_mem_table_get(uint64_t session, void **tbl_kva, uint32_t *size)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_table_get == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_table_get(session, tbl_kva, size);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_table_get, MTK_APU_MEM);
+-
+-int apu_mem_table_free(uint64_t session)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_table_free == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_table_free(session);
+-}
+-EXPORT_SYMBOL_NS(apu_mem_table_free, MTK_APU_MEM);
+-
+-int apu_mem_DRAM_FB_alloc(uint64_t session, uint32_t vlm_size, uint32_t subcmd_num)
+-{
+-	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_DRAM_FB_alloc == NULL)
+-		return -EOPNOTSUPP;
+-
+-	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_DRAM_FB_alloc(session,
+-		vlm_size, subcmd_num);
+-}
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Copyright (c) 2020 MediaTek Inc.
++ */
++
++#include <linux/printk.h>
++#include <linux/errno.h>
++
++#include "linux/soc/mediatek/apu_mem_export.h"
++#include "linux/soc/mediatek/apummu_export.h"
++
++struct apu_mem_op_set {
++	struct apu_mem_export_ops *apu_mem_ops;
++	bool is_OP_init;
++};
++
++static struct apu_mem_op_set apu_mem_plat_op_set;
++
++#define APU_MEM_LOG_ERR(x, args...) \
++	pr_info("[APU_MEM][error] %s " x, __func__, ##args)
++
++int apu_mem_op_init(struct apu_mem_export_ops *apu_mem_init_ops)
++{
++	if (apu_mem_plat_op_set.is_OP_init) {
++		APU_MEM_LOG_ERR("apu_mem op already init!!\n");
++		return -EACCES;
++	}
++
++	apu_mem_plat_op_set.apu_mem_ops = apu_mem_init_ops;
++
++	apu_mem_plat_op_set.is_OP_init = true;
++	return 0;
++}
++
++/* Common API */
++int apu_mem_alloc(uint32_t type, uint32_t size, uint64_t *addr, uint32_t *sid)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_alloc == NULL) {
++		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
++		return -EACCES;
++	}
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_alloc(type, size, addr, sid);
++}
++EXPORT_SYMBOL_NS(apu_mem_alloc, "MTK_APU_MEM");
++
++int apu_mem_free(uint32_t sid)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_free == NULL) {
++		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
++		return -EACCES;
++	}
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_free(sid);
++}
++EXPORT_SYMBOL_NS(apu_mem_free, "MTK_APU_MEM");
++
++int apu_mem_import(uint64_t session, uint32_t sid)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_import == NULL) {
++		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
++		return -EACCES;
++	}
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_import(session, sid);
++}
++EXPORT_SYMBOL_NS(apu_mem_import, "MTK_APU_MEM");
++
++int apu_mem_unimport(uint64_t session, uint32_t sid)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_unimport == NULL) {
++		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
++		return -EACCES;
++	}
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_unimport(session, sid);
++}
++EXPORT_SYMBOL_NS(apu_mem_unimport, "MTK_APU_MEM");
++
++int apu_mem_map(uint64_t session, uint32_t sid, uint64_t *addr)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_map == NULL) {
++		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
++		return -EACCES;
++	}
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_map(session, sid, addr);
++}
++EXPORT_SYMBOL_NS(apu_mem_map, "MTK_APU_MEM");
++
++int apu_mem_unmap(uint64_t session, uint32_t sid)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_unmap == NULL) {
++		APU_MEM_LOG_ERR("%s is NULL!!\n", __func__);
++		return -EACCES;
++	}
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_unmap(session, sid);
++}
++EXPORT_SYMBOL_NS(apu_mem_unmap, "MTK_APU_MEM");
++
++/* Reviser only API */
++int apu_mem_rvs_get_vlm(uint32_t request_size, bool force, unsigned long *ctx, uint32_t *tcm_size)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_vlm == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_vlm(request_size, force,
++		ctx, tcm_size);
++}
++
++int apu_mem_rvs_free_vlm(uint32_t ctx)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_free_vlm == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_free_vlm(ctx);
++}
++
++int apu_mem_rvs_set_context(int type, int index, uint8_t ctx)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_set_context == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_set_context(type, index, ctx);
++}
++
++int apu_mem_rvs_get_resource_vlm(uint32_t *addr, uint32_t *size)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_resource_vlm == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_resource_vlm(addr, size);
++}
++
++int apu_mem_rvs_get_pool_size(uint32_t type, uint32_t *size)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_pool_size == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_rvs_get_pool_size(type, size);
++}
++
++/* APUMMU only API */
++int apu_mem_map_iova(uint32_t type, uint64_t session, uint64_t device_va,
++			uint64_t buf_size, uint64_t *eva)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_map_iova == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_map_iova(type, session,
++		device_va, buf_size, eva);
++}
++EXPORT_SYMBOL_NS(apu_mem_map_iova, "MTK_APU_MEM");
++
++int apu_mem_iova_decode(uint64_t eva, uint64_t *iova)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_iova_decode == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_iova_decode(eva, iova);
++}
++EXPORT_SYMBOL_NS(apu_mem_iova_decode, "MTK_APU_MEM");
++
++int apu_mem_unmap_iova(uint64_t session, uint64_t device_va, uint32_t buf_size)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_unmap_iova == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_unmap_iova(session, device_va, buf_size);
++}
++
++int apu_mem_table_get(uint64_t session, void **tbl_kva, uint32_t *size)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_table_get == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_table_get(session, tbl_kva, size);
++}
++EXPORT_SYMBOL_NS(apu_mem_table_get, "MTK_APU_MEM");
++
++int apu_mem_table_free(uint64_t session)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_table_free == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_table_free(session);
++}
++EXPORT_SYMBOL_NS(apu_mem_table_free, "MTK_APU_MEM");
++
++int apu_mem_DRAM_FB_alloc(uint64_t session, uint32_t vlm_size, uint32_t subcmd_num)
++{
++	if (apu_mem_plat_op_set.apu_mem_ops->apu_mem_DRAM_FB_alloc == NULL)
++		return -EOPNOTSUPP;
++
++	return apu_mem_plat_op_set.apu_mem_ops->apu_mem_DRAM_FB_alloc(session,
++		vlm_size, subcmd_num);
++}
+diff --git a/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_drv.c b/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_drv.c
+index a63cfbeef..b228133f5 100644
+--- a/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_drv.c
++++ b/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_drv.c
+@@ -46,7 +46,7 @@
+ 
+ #define SLB_NODE	(0)
+ 
+-MODULE_IMPORT_NS(DMA_BUF);
++MODULE_IMPORT_NS("DMA_BUF");
+ 
+ /* global variable */
+ static struct class *apummu_class;
+@@ -430,7 +430,7 @@ static int apummu_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int apummu_remove(struct platform_device *pdev)
++static void apummu_remove(struct platform_device *pdev)
+ {
+ 	struct apummu_dev_info *adv = platform_get_drvdata(pdev);
+ 
+@@ -447,7 +447,6 @@ static int apummu_remove(struct platform_device *pdev)
+ 	g_adv = NULL;
+ 
+ 	AMMU_LOG_INFO("remove done\n");
+-	return 0;
+ }
+ 
+ static int apusys_apummu_resume(struct device *dev)
+diff --git a/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_export.c b/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_export.c
+index 4d3709e3f..7b0e3fe78 100644
+--- a/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_export.c
++++ b/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_export.c
+@@ -427,7 +427,7 @@ int apummu_DRAM_FB_alloc(uint64_t session, uint32_t vlm_size, uint32_t subcmd_nu
+ {
+ 	return ammu_DRAM_FB_alloc(session, vlm_size, subcmd_num);
+ }
+-EXPORT_SYMBOL_NS(apummu_DRAM_FB_alloc, MTK_APU_MEM);
++EXPORT_SYMBOL_NS(apummu_DRAM_FB_alloc, "MTK_APU_MEM");
+ 
+ 
+ int apummu_export_API_init(void)
+diff --git a/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_mem.c b/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_mem.c
+index b07f015f9..2f98421bd 100644
+--- a/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_mem.c
++++ b/drivers/soc/mediatek/apusys/apu_mem/apummu/common/apummu_mem.c
+@@ -18,6 +18,9 @@
+ #include "apummu_mem.h"
+ #include "apummu_import.h"
+ #include "linux/soc/mediatek/apummu_mem_def.h"
++#include <linux/of.h>
++#include <linux/of_platform.h>
++#include <linux/platform_device.h>
+ 
+ static struct apummu_mem *g_mem_sys;
+ static uint32_t general_SLB_attempt_cnt;
+@@ -420,11 +423,14 @@ void apummu_mem_free(struct device *dev, struct apummu_mem *mem)
+ 
+ 	dma_buf_put(mem->dbuf);
+ #else
+-	if (mem->iova != 0) { // To handle dma_heap_buffer_alloc fail by signal
+-		dma_buf_unmap_attachment_unlocked(mem->attach, mem->sgt, DMA_BIDIRECTIONAL);
+-		dma_buf_detach(mem->priv, mem->attach);
+-		dma_buf_put(mem->priv);
+-		dma_heap_put(mem->heap);
++	/*
++	 * navi: вместо dma_heap "system" (API только в Android-ядре) память
++	 * выделяется dma_alloc_noncontiguous() на apusys_rv, см. apummu_mem_alloc().
++	 */
++	if (mem->iova != 0 && mem->sgt && mem->dma_dev) {
++		dma_free_noncontiguous(mem->dma_dev, mem->size, mem->sgt, DMA_BIDIRECTIONAL);
++		mem->sgt = NULL;
++		mem->iova = 0;
+ 	}
+ 	// dma_free_coherent(dev, mem->size, (void *)mem->kva, mem->iova);
+ #endif
+@@ -463,38 +469,25 @@ int apummu_mem_alloc(struct device *dev, struct apummu_mem *mem)
+ 		goto out;
+ 	}
+ #else
+-	mem->heap = dma_heap_find("system");
+-	if (!mem->heap) {
+-		AMMU_LOG_ERR("Cannot get system heap\n");
++	/*
++	 * navi: dma_heap_find/dma_heap_buffer_alloc есть только в Android-ядре.
++	 * apusys_rv стоит за SMMU APU, поэтому dma_alloc_noncontiguous() даёт
++	 * непрерывный IOVA одним сегментом — то, что нужно APUMMU.
++	 */
++	mem->sgt = dma_alloc_noncontiguous(dev, mem->size, DMA_BIDIRECTIONAL, GFP_KERNEL, 0);
++	if (!mem->sgt) {
++		AMMU_LOG_ERR("dma_alloc_noncontiguous fail mem size = 0x%x\n", mem->size);
+ 		ret = -ENOMEM;
+ 		goto out;
+ 	}
+-
+-	mem->priv = dma_heap_buffer_alloc(mem->heap, mem->size, O_RDWR | O_CLOEXEC, 0);
+-	if (IS_ERR_OR_NULL(mem->priv)) {
+-		if (!mem->priv || mem->priv != ERR_PTR(-EINTR)) {
+-			AMMU_LOG_ERR("dma_heap_buffer_alloc fail mem size = 0x%x\n", mem->size);
+-			ret = -ENOMEM;
+-		} else {
+-			AMMU_LOG_WRN("APUMMU mem alloc fail trigger by signal...\n");
+-		}
+-		goto heap_alloc_err;
+-	}
+-
+-	mem->attach = dma_buf_attach(mem->priv, dev);
+-	if (IS_ERR_OR_NULL(mem->attach)) {
+-		AMMU_LOG_ERR("dma_buf_attach fail\n");
+-		ret = -ENOMEM;
+-		goto dma_buf_attach_err;
+-	}
+-
+-	mem->sgt = dma_buf_map_attachment_unlocked(mem->attach, DMA_BIDIRECTIONAL);
+-	if (IS_ERR_OR_NULL(mem->sgt)) {
+-		AMMU_LOG_ERR("dma_buf_map_attachment fail\n");
+-		ret = -ENOMEM;
+-		goto dbuf_map_attachment_err;
++	if (mem->sgt->nents != 1) {
++		AMMU_LOG_ERR("APU DRAM не одним IOVA-сегментом (nents=%u)\n", mem->sgt->nents);
++		dma_free_noncontiguous(dev, mem->size, mem->sgt, DMA_BIDIRECTIONAL);
++		mem->sgt = NULL;
++		ret = -EINVAL;
++		goto out;
+ 	}
+-
++	mem->dma_dev = dev;
+ 	mem->iova = sg_dma_address(mem->sgt->sgl);
+ #endif
+ 
+@@ -504,14 +497,7 @@ int apummu_mem_alloc(struct device *dev, struct apummu_mem *mem)
+ out:
+ 	return ret;
+ 
+-#if !(USING_SELF_DMA)
+-dbuf_map_attachment_err:
+-	dma_buf_detach(mem->priv, mem->attach);
+-dma_buf_attach_err:
+-	dma_buf_put(mem->priv);
+-heap_alloc_err:
+-	dma_heap_put(mem->heap);
+-#endif
++
+ 	return ret;
+ }
+ 
+diff --git a/drivers/soc/mediatek/apusys/apu_mem/apummu/platform/apummu_plat.c b/drivers/soc/mediatek/apusys/apu_mem/apummu/platform/apummu_plat.c
+index ad926b280..f49b2c23b 100644
+--- a/drivers/soc/mediatek/apusys/apu_mem/apummu/platform/apummu_plat.c
++++ b/drivers/soc/mediatek/apusys/apu_mem/apummu/platform/apummu_plat.c
+@@ -10,6 +10,7 @@
+ #include "../common/apummu_cmn.h"
+ #include "apummu_plat.h"
+ #include "../common/apummu_drv.h"
++#include <linux/of.h>
+ 
+ int apummu_plat_init(struct platform_device *pdev)
+ {
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/cmd/mdw_cmd_v3.c b/drivers/soc/mediatek/apusys/midware/2.0/cmd/mdw_cmd_v3.c
+index 5625c3ae4..0c95d29a8 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/cmd/mdw_cmd_v3.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/cmd/mdw_cmd_v3.c
+@@ -30,7 +30,7 @@ static int mdw_cmd_run(struct mdw_fpriv *mpriv, struct mdw_cmd *c)
+ 		mdw_drv_err("s(0x%llx) run cmd(0x%llx) fail(%d)\n",
+ 			(uint64_t) c->mpriv, c->kid, ret);
+ 		dma_fence_set_error(f, ret);
+-		if (dma_fence_signal(f)) {
++		if (dma_fence_check_and_signal(f)) {
+ 			mdw_drv_warn("c(0x%llx) signal fence fail\n", (uint64_t)c);
+ 			if (f->ops->get_timeline_name && f->ops->get_driver_name) {
+ 				mdw_drv_warn(" fence name(%s-%s)\n",
+@@ -95,7 +95,7 @@ static int mdw_cmd_complete(struct mdw_cmd *c, int ret)
+ 	/* signal done */
+ 	c->fence = NULL;
+ 	atomic_dec(&c->is_running);
+-	if (dma_fence_signal(f)) {
++	if (dma_fence_check_and_signal(f)) {
+ 		mdw_drv_warn("c(0x%llx) signal fence fail\n", (uint64_t)c);
+ 		if (f->ops->get_timeline_name && f->ops->get_driver_name) {
+ 			mdw_drv_warn(" fence name(%s-%s)\n",
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/cmd/mdw_cmd_v4.c b/drivers/soc/mediatek/apusys/midware/2.0/cmd/mdw_cmd_v4.c
+index fcdc0b5fa..0815244cb 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/cmd/mdw_cmd_v4.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/cmd/mdw_cmd_v4.c
+@@ -240,7 +240,7 @@ static int mdw_cmd_run(struct mdw_fpriv *mpriv, struct mdw_cmd *c)
+ 		mdw_drv_err("s(0x%llx) run cmd(0x%llx) fail(%d)\n",
+ 			(uint64_t) c->mpriv, c->kid, ret);
+ 		dma_fence_set_error(f, ret);
+-		if (dma_fence_signal(f)) {
++		if (dma_fence_check_and_signal(f)) {
+ 			mdw_drv_warn("c(0x%llx) signal fence fail\n", (uint64_t)c);
+ 			if (f->ops->get_timeline_name && f->ops->get_driver_name) {
+ 				mdw_drv_warn(" fence name(%s-%s)\n",
+@@ -330,7 +330,7 @@ static bool mdw_cmd_period_check(uint64_t old_period, uint64_t new_period)
+ 
+ //--------------------------------------------
+ 
+-static void mdw_swap_uint64(void *lhs, void *rhs)
++static void mdw_swap_uint64(void *lhs, void *rhs, void *args)
+ {
+ 	uint64_t temp = *(uint64_t *)lhs;
+ 
+@@ -338,13 +338,12 @@ static void mdw_swap_uint64(void *lhs, void *rhs)
+ 	*(uint64_t *)rhs = temp;
+ }
+ 
+-static bool mdw_less_than(const void *lhs, const void *rhs)
++static bool mdw_less_than(const void *lhs, const void *rhs, void *args)
+ {
+ 	return *(uint64_t *)lhs < *(uint64_t *)rhs;
+ }
+ 
+ static const struct min_heap_callbacks mdw_min_heap_funcs = {
+-	.elem_size = sizeof(uint64_t),
+ 	.less = mdw_less_than,
+ 	.swp = mdw_swap_uint64,
+ };
+@@ -476,7 +475,7 @@ static int mdw_cmd_record(struct mdw_cmd *c)
+ 	if (ch_tbl->period_cnt >= MDW_NUM_HISTORY) {
+ 		predict_start_ts = c->start_ts + ch_tbl->h_period;
+ 		mdw_cmd_min_heap_sanity_check(c);
+-		min_heap_push(&mdev->heap, &predict_start_ts, &mdw_min_heap_funcs);
++		min_heap_push_inline(&mdev->heap, &predict_start_ts, &mdw_min_heap_funcs, NULL);
+ 		mdw_cmd_debug("predict_start_ts(%llu) nr(%d)",
+ 				 mdev->predict_cmd_ts[0], mdev->heap.nr);
+ 	}
+@@ -515,7 +514,7 @@ static uint64_t mdw_cmd_get_predict(struct mdw_cmd *c)
+ 		if (c->end_ts >= predict_start_ts) {
+ 			mdw_flw_debug("predict cmd start_ts(%llu) is invalid\n",
+ 					predict_start_ts);
+-			min_heap_pop(&mdev->heap, &mdw_min_heap_funcs);
++			min_heap_pop_inline(&mdev->heap, &mdw_min_heap_funcs, NULL);
+ 			predict_start_ts = 0;
+ 			continue;
+ 		} else {
+@@ -630,7 +629,7 @@ static int mdw_cmd_complete(struct mdw_cmd *c, int ret)
+ 
+ 	/* signal done */
+ 	c->fence = NULL;
+-	if (dma_fence_signal(f)) {
++	if (dma_fence_check_and_signal(f)) {
+ 		mdw_drv_warn("c(0x%llx) signal fence fail\n", (uint64_t)c);
+ 		if (f->ops->get_timeline_name && f->ops->get_driver_name) {
+ 			mdw_drv_warn(" fence name(%s-%s)\n",
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/mdw.h b/drivers/soc/mediatek/apusys/midware/2.0/mdw.h
+index 1d4ba356b..6fe85668e 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/mdw.h
++++ b/drivers/soc/mediatek/apusys/midware/2.0/mdw.h
+@@ -270,7 +270,7 @@ struct mdw_device {
+ 	/* cmd history */
+ 	uint64_t idle_time_ts;
+ 	uint64_t predict_cmd_ts[MDW_NUM_PREDICT_CMD];
+-	struct min_heap heap;
++	DEFINE_MIN_HEAP(uint64_t, mdw_u64_heap) heap;	/* navi: API min_heap 6.11+ */
+ 	atomic_t cmd_running;
+ 	struct mutex h_mtx;
+ 
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/mdw_dev.c b/drivers/soc/mediatek/apusys/midware/2.0/mdw_dev.c
+index 63713484d..042c25b18 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/mdw_dev.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/mdw_dev.c
+@@ -8,6 +8,7 @@
+ 
+ #include "mdw_cmn.h"
+ #include "mdw_cmd.h"
++#include <linux/of.h>
+ 
+ 
+ static void mdw_dev_clear_cmd_func(struct work_struct *wk)
+@@ -152,7 +153,7 @@ int apusys_register_device(struct apusys_device *adev)
+ 
+ 	return mdev->plat_funcs->register_device(adev);
+ }
+-EXPORT_SYMBOL_NS(apusys_register_device, MTK_APU_MDW);
++EXPORT_SYMBOL_NS(apusys_register_device, "MTK_APU_MDW");
+ 
+ int apusys_unregister_device(struct apusys_device *adev)
+ {
+@@ -172,4 +173,4 @@ int apusys_unregister_device(struct apusys_device *adev)
+ 
+ 	return mdev->plat_funcs->unregister_device(adev);
+ }
+-EXPORT_SYMBOL_NS(apusys_unregister_device, MTK_APU_MDW);
++EXPORT_SYMBOL_NS(apusys_unregister_device, "MTK_APU_MDW");
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/mdw_drv.c b/drivers/soc/mediatek/apusys/midware/2.0/mdw_drv.c
+index 70251add7..d90b13b32 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/mdw_drv.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/mdw_drv.c
+@@ -18,6 +18,7 @@
+ #include "mdw_ext_export.h"
+ #include "mdw_trace.h"
+ #include "mdw_mem_drv.h"
++#include <linux/of.h>
+ 
+ #define APUSYS_DEV_NAME "apusys"
+ 
+@@ -151,7 +152,7 @@ void mtk_apu_init_mdw_dtime_setting(void (*update_power_dtime)(int dtime))
+ {
+ 	g_update_power_dtime = update_power_dtime;
+ }
+-EXPORT_SYMBOL_NS(mtk_apu_init_mdw_dtime_setting, MTK_APU_MDW);
++EXPORT_SYMBOL_NS(mtk_apu_init_mdw_dtime_setting, "MTK_APU_MDW");
+ 
+ static int mdw_rpmsg_probe(struct rpmsg_device *rpdev)
+ {
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem.c b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem.c
+index 4e0e8ea9c..792e8935b 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem.c
+@@ -1029,7 +1029,7 @@ int apusys_mem_validate_by_cmd(void *session, void *cmd, uint64_t eva, uint32_t
+ 
+ 	return -EINVAL;
+ }
+-EXPORT_SYMBOL_NS(apusys_mem_validate_by_cmd, MTK_APU_MDW);
++EXPORT_SYMBOL_NS(apusys_mem_validate_by_cmd, "MTK_APU_MDW");
+ 
+ int apusys_mem_get_by_iova(void *session, uint64_t iova)
+ {
+@@ -1063,7 +1063,7 @@ void *apusys_mem_query_kva_by_sess(void *session, uint64_t eva)
+ 
+ 	return NULL;
+ }
+-EXPORT_SYMBOL_NS(apusys_mem_query_kva_by_sess, MTK_APU_MDW);
++EXPORT_SYMBOL_NS(apusys_mem_query_kva_by_sess, "MTK_APU_MDW");
+ 
+ int apusys_mem_flush_kva(void *kva, uint32_t size)
+ {
+@@ -1147,5 +1147,5 @@ uint64_t apusys_mem_query_iova(uint64_t kva)
+ 	return iova;
+ }
+ 
+-MODULE_IMPORT_NS(DMA_BUF);
+-MODULE_IMPORT_NS(MTK_APU_MEM);
++MODULE_IMPORT_NS("DMA_BUF");
++MODULE_IMPORT_NS("MTK_APU_MEM");
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_aram.c b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_aram.c
+index 9b298c40f..6cf6053c0 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_aram.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_aram.c
+@@ -303,5 +303,5 @@ int mdw_mem_aram_alloc(struct mdw_mem *m)
+ out:
+ 	return ret;
+ }
+-MODULE_IMPORT_NS(DMA_BUF);
+-MODULE_IMPORT_NS(MTK_APU_MEM);
++MODULE_IMPORT_NS("DMA_BUF");
++MODULE_IMPORT_NS("MTK_APU_MEM");
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_dma.c b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_dma.c
+index c8ccd347a..5cab25922 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_dma.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_dma.c
+@@ -14,6 +14,7 @@
+ #include "mdw_cmn.h"
+ #include "mdw_mem.h"
+ #include "mdw_trace.h"
++#include <linux/vmalloc.h>
+ 
+ struct mdw_mem_dma_attachment {
+ 	struct sg_table *sgt;
+@@ -461,5 +462,5 @@ int mdw_mem_dma_alloc(struct mdw_mem *mem)
+ out:
+ 	return ret;
+ }
+-MODULE_IMPORT_NS(DMA_BUF);
+-MODULE_IMPORT_NS(MTK_APU_MEM);
++MODULE_IMPORT_NS("DMA_BUF");
++MODULE_IMPORT_NS("MTK_APU_MEM");
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_drv.c b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_drv.c
+index 8be9650d6..0df2b3506 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_drv.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_drv.c
+@@ -13,6 +13,9 @@
+ #include "mdw_mem_rsc.h"
+ #include "mdw_cmn.h"
+ #include "mdw_mem.h"
++#include <linux/platform_device.h>
++#include <linux/of_platform.h>
++#include <linux/of.h>
+ 
+ static int apumem_probe(struct platform_device *pdev)
+ {
+@@ -50,7 +53,8 @@ static int apumem_probe(struct platform_device *pdev)
+ 			devm_kzalloc(dev, sizeof(*pdev->dev.dma_parms), GFP_KERNEL);
+ 	}
+ 	if (pdev->dev.dma_parms) {
+-		ret = dma_set_max_seg_size(dev, mask);
++		dma_set_max_seg_size(dev, mask);
++		ret = 0;
+ 		if (ret)
+ 			dev_info(dev, "Failed to set DMA segment size\n");
+ 	}
+@@ -63,7 +67,7 @@ static int apumem_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int apumem_remove(struct platform_device *pdev)
++static void apumem_remove(struct platform_device *pdev)
+ {
+ 	int type = 0;
+ 
+@@ -71,7 +75,6 @@ static int apumem_remove(struct platform_device *pdev)
+ 	mdw_mem_rsc_unregister(type);
+ 
+ 	pr_info("%s +\n", __func__);
+-	return 0;
+ }
+ 
+ static const struct of_device_id mem_of_match[] = {
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_rsc.c b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_rsc.c
+index e13df0fdb..27b5ff186 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_rsc.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/mdw_mem_rsc.c
+@@ -25,7 +25,7 @@ void mtk_apu_init_mdw_dev(struct device *dev)
+ {
+ 	apu_dev = dev;
+ }
+-EXPORT_SYMBOL_NS(mtk_apu_init_mdw_dev, MTK_APU_MDW);
++EXPORT_SYMBOL_NS(mtk_apu_init_mdw_dev, "MTK_APU_MDW");
+ 
+ int mdw_mem_rsc_init(void)
+ {
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/mdw_util.c b/drivers/soc/mediatek/apusys/midware/2.0/mdw_util.c
+index a4eca23cc..0bc6e2c99 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/mdw_util.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/mdw_util.c
+@@ -5,6 +5,7 @@
+ 
+ #include "mdw_ioctl.h"
+ #include "mdw_cmn.h"
++#include <linux/vmalloc.h>
+ 
+ static int mdw_util_info(struct mdw_fpriv *mpriv, uint32_t type, uint64_t val)
+ {
+diff --git a/drivers/soc/mediatek/apusys/midware/2.0/rv/mdw_rv_dev.c b/drivers/soc/mediatek/apusys/midware/2.0/rv/mdw_rv_dev.c
+index 5e2a29d95..1f4c3644b 100644
+--- a/drivers/soc/mediatek/apusys/midware/2.0/rv/mdw_rv_dev.c
++++ b/drivers/soc/mediatek/apusys/midware/2.0/rv/mdw_rv_dev.c
+@@ -579,7 +579,7 @@ void mdw_rv_dev_deinit(struct mdw_device *mdev)
+ 	dma_free_coherent(dev, sizeof(struct mdw_stat), mrdev->stat, mrdev->stat_iova);
+ 	rpmsg_destroy_ept(mrdev->ept);
+ 	if (timer_pending(&mrdev->power_off_timer))
+-		del_timer(&mrdev->power_off_timer);
++		timer_delete(&mrdev->power_off_timer);
+ 	kfree(mrdev);
+ 	mdev->dev_specific = NULL;
+ }
+diff --git a/drivers/soc/mediatek/apusys/mvpu/common/mvpu_config.c b/drivers/soc/mediatek/apusys/mvpu/common/mvpu_config.c
+index 7157e207e..b4214ac3b 100644
+--- a/drivers/soc/mediatek/apusys/mvpu/common/mvpu_config.c
++++ b/drivers/soc/mediatek/apusys/mvpu/common/mvpu_config.c
+@@ -1,183 +1,183 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright (c) 2020 MediaTek Inc.
+- */
+-
+-#include <asm/delay.h>
+-#include <linux/kernel.h>
+-#include <linux/dma-mapping.h>
+-
+-#include "linux/remoteproc/mtk_apu.h"
+-#include "linux/remoteproc/mtk_apu_config.h"
+-
+-#include "mvpu_plat.h"
+-#include "linux/soc/mediatek/apu_mvpu_config.h"
+-
+-#define PLAT_POLL_TIMEOUT	(1000*100)	// 1000 ms
+-#define PLAT_POLL_PERIOD	(10)	// 10 us
+-
+-int mvpu_config_init(struct mtk_apu *apu)
+-{
+-	uint32_t id, level = 0;
+-	uint32_t *addr0, *addr1;
+-	dma_addr_t mvpu_da_l1;
+-	dma_addr_t mvpu_da_itcm;
+-	struct mtk_apu_mvpu_preempt_data *info;
+-	struct mvpu_preempt_buffer *preempt_buffer;
+-	uint32_t nr_core_ids;
+-	uint32_t sw_preemption_level;
+-
+-	while (g_mvpu_platdata == NULL)
+-		for (int i=0; i<PLAT_POLL_TIMEOUT; i++)
+-			udelay(PLAT_POLL_PERIOD);
+-
+-	if (g_mvpu_platdata == NULL) {
+-		pr_err("%s: g_mvpu_platdata is NULL\n", __func__);
+-		return -EINVAL;
+-	}
+-
+-	preempt_buffer = &g_mvpu_platdata->preempt_buffer;
+-	nr_core_ids = g_mvpu_platdata->core_num;
+-	sw_preemption_level = g_mvpu_platdata->sw_preemption_level;
+-
+-	pr_info("%s core number = %d, sw_preemption_level = 0x%x\n", __func__,
+-			nr_core_ids, sw_preemption_level);
+-
+-	info = (struct mtk_apu_mvpu_preempt_data *) get_mtk_apu_config_user_ptr(
+-		apu->conf_buf, eMVPU_PREEMPT_DATA);
+-
+-	for (id = 0; id < nr_core_ids; id++) {
+-
+-		for (level = 0; level < sw_preemption_level; level++) {
+-			if (id == 0) {
+-				addr0 = dma_alloc_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
+-					&mvpu_da_itcm, GFP_KERNEL);
+-				preempt_buffer->itcm_kernel_addr_core_0[level] = addr0;
+-
+-				info->itcm_buffer_core_0[level] = (uint32_t) mvpu_da_itcm;
+-
+-				if (addr0 == NULL || mvpu_da_itcm == 0) {
+-					pr_info("%s: dma_alloc_coherent fail\n", __func__);
+-					return -ENOMEM;
+-				}
+-
+-				pr_info("core 0 itcm kernel va = 0x%lx, core 0 itcm iova = %pad\n",
+-					(unsigned long)addr0, &mvpu_da_itcm);
+-
+-				memset(addr0, 0, PREEMPT_ITCM_BUFFER);
+-
+-				addr1 = dma_alloc_coherent(apu->dev, PREEMPT_L1_BUFFER,
+-					&mvpu_da_l1, GFP_KERNEL);
+-				preempt_buffer->l1_kernel_addr_core_0[level] = addr1;
+-				info->l1_buffer_core_0[level] = mvpu_da_l1;
+-
+-				if (addr1 == NULL || mvpu_da_l1 == 0) {
+-					pr_info("dma_alloc_coherent fail\n");
+-
+-					dma_free_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
+-							addr0, mvpu_da_itcm);
+-
+-					return -ENOMEM;
+-				}
+-
+-				pr_info("core 0 L1 kernel va = 0x%lx, core 0 L1 iova = %pad\n",
+-					(unsigned long)addr1, &mvpu_da_l1);
+-
+-				memset(addr1, 0, PREEMPT_L1_BUFFER);
+-
+-			} else if (id == 1) {
+-
+-				addr0 = dma_alloc_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
+-					&mvpu_da_itcm, GFP_KERNEL);
+-				preempt_buffer->itcm_kernel_addr_core_1[level] = addr0;
+-
+-				info->itcm_buffer_core_1[level] = (uint32_t) mvpu_da_itcm;
+-
+-				if (addr0 == NULL || mvpu_da_itcm == 0) {
+-					pr_info("dma_alloc_coherent fail\n");
+-					return -ENOMEM;
+-				}
+-
+-				pr_info("addr0 = 0x%lx, mvpu_da_itcm = %pad\n",
+-					(unsigned long)addr0, &mvpu_da_itcm);
+-
+-				memset(addr0, 0, PREEMPT_ITCM_BUFFER);
+-
+-				addr1 = dma_alloc_coherent(apu->dev, PREEMPT_L1_BUFFER,
+-					&mvpu_da_l1, GFP_KERNEL);
+-
+-				preempt_buffer->l1_kernel_addr_core_1[level] = addr1;
+-				info->l1_buffer_core_1[level] = mvpu_da_l1;
+-
+-				if (addr1 == NULL || mvpu_da_l1 == 0) {
+-					pr_info("dma_alloc_coherent fail\n");
+-					dma_free_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
+-						addr0, mvpu_da_itcm);
+-					return -ENOMEM;
+-				}
+-
+-				pr_info("addr0 = 0x%lx, mvpu_da_itcm = %pad\n",
+-					(unsigned long)addr1, &mvpu_da_l1);
+-
+-				memset(addr1, 0, PREEMPT_L1_BUFFER);
+-
+-			} else {
+-				pr_info("nr_core_ids error\n");
+-			}
+-		}
+-	}
+-	return 0;
+-}
+-EXPORT_SYMBOL_NS(mvpu_config_init, MTK_APU_MVPU);
+-
+-int mvpu_config_remove(struct mtk_apu *apu)
+-{
+-	int id, level = 0;
+-	struct mtk_apu_mvpu_preempt_data *info;
+-	struct mvpu_preempt_buffer *preempt_buffer = &g_mvpu_platdata->preempt_buffer;
+-	uint32_t nr_core_ids = g_mvpu_platdata->core_num;
+-	uint32_t sw_preemption_level = g_mvpu_platdata->sw_preemption_level;
+-
+-	info = (struct mtk_apu_mvpu_preempt_data *) get_mtk_apu_config_user_ptr(
+-		apu->conf_buf, eMVPU_PREEMPT_DATA);
+-
+-	for (id = 0; id < nr_core_ids; id++) {
+-		for (level = 0; level < sw_preemption_level; level++) {
+-
+-			if (id == 0) {
+-
+-				if (!preempt_buffer->l1_kernel_addr_core_0[level] ||
+-					!info->l1_buffer_core_0[level]) {
+-					dma_free_coherent(apu->dev, PREEMPT_L1_BUFFER,
+-					preempt_buffer->l1_kernel_addr_core_0[level],
+-					info->l1_buffer_core_0[level]);
+-				}
+-
+-				if (!preempt_buffer->itcm_kernel_addr_core_0[level] ||
+-					!info->itcm_buffer_core_0[level]) {
+-					dma_free_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
+-					preempt_buffer->itcm_kernel_addr_core_0[level],
+-					info->itcm_buffer_core_0[level]);
+-				}
+-
+-			} else {
+-				if (!preempt_buffer->l1_kernel_addr_core_1[level] ||
+-					!info->l1_buffer_core_1[level]) {
+-					dma_free_coherent(apu->dev, PREEMPT_L1_BUFFER,
+-					preempt_buffer->l1_kernel_addr_core_1[level],
+-					info->l1_buffer_core_1[level]);
+-				}
+-
+-				if (!preempt_buffer->itcm_kernel_addr_core_1[level] ||
+-					!info->itcm_buffer_core_1[level]) {
+-					dma_free_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
+-					preempt_buffer->itcm_kernel_addr_core_1[level],
+-					info->itcm_buffer_core_1[level]);
+-				}
+-			}
+-
+-		}
+-	}
+-	return 0;
+-}
+-EXPORT_SYMBOL_NS(mvpu_config_remove, MTK_APU_MVPU);
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Copyright (c) 2020 MediaTek Inc.
++ */
++
++#include <asm/delay.h>
++#include <linux/kernel.h>
++#include <linux/dma-mapping.h>
++
++#include "linux/remoteproc/mtk_apu.h"
++#include "linux/remoteproc/mtk_apu_config.h"
++
++#include "mvpu_plat.h"
++#include "linux/soc/mediatek/apu_mvpu_config.h"
++
++#define PLAT_POLL_TIMEOUT	(1000*100)	// 1000 ms
++#define PLAT_POLL_PERIOD	(10)	// 10 us
++
++int mvpu_config_init(struct mtk_apu *apu)
++{
++	uint32_t id, level = 0;
++	uint32_t *addr0, *addr1;
++	dma_addr_t mvpu_da_l1;
++	dma_addr_t mvpu_da_itcm;
++	struct mtk_apu_mvpu_preempt_data *info;
++	struct mvpu_preempt_buffer *preempt_buffer;
++	uint32_t nr_core_ids;
++	uint32_t sw_preemption_level;
++
++	while (g_mvpu_platdata == NULL)
++		for (int i=0; i<PLAT_POLL_TIMEOUT; i++)
++			udelay(PLAT_POLL_PERIOD);
++
++	if (g_mvpu_platdata == NULL) {
++		pr_err("%s: g_mvpu_platdata is NULL\n", __func__);
++		return -EINVAL;
++	}
++
++	preempt_buffer = &g_mvpu_platdata->preempt_buffer;
++	nr_core_ids = g_mvpu_platdata->core_num;
++	sw_preemption_level = g_mvpu_platdata->sw_preemption_level;
++
++	pr_info("%s core number = %d, sw_preemption_level = 0x%x\n", __func__,
++			nr_core_ids, sw_preemption_level);
++
++	info = (struct mtk_apu_mvpu_preempt_data *) get_mtk_apu_config_user_ptr(
++		apu->conf_buf, eMVPU_PREEMPT_DATA);
++
++	for (id = 0; id < nr_core_ids; id++) {
++
++		for (level = 0; level < sw_preemption_level; level++) {
++			if (id == 0) {
++				addr0 = dma_alloc_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
++					&mvpu_da_itcm, GFP_KERNEL);
++				preempt_buffer->itcm_kernel_addr_core_0[level] = addr0;
++
++				info->itcm_buffer_core_0[level] = (uint32_t) mvpu_da_itcm;
++
++				if (addr0 == NULL || mvpu_da_itcm == 0) {
++					pr_info("%s: dma_alloc_coherent fail\n", __func__);
++					return -ENOMEM;
++				}
++
++				pr_info("core 0 itcm kernel va = 0x%lx, core 0 itcm iova = %pad\n",
++					(unsigned long)addr0, &mvpu_da_itcm);
++
++				memset(addr0, 0, PREEMPT_ITCM_BUFFER);
++
++				addr1 = dma_alloc_coherent(apu->dev, PREEMPT_L1_BUFFER,
++					&mvpu_da_l1, GFP_KERNEL);
++				preempt_buffer->l1_kernel_addr_core_0[level] = addr1;
++				info->l1_buffer_core_0[level] = mvpu_da_l1;
++
++				if (addr1 == NULL || mvpu_da_l1 == 0) {
++					pr_info("dma_alloc_coherent fail\n");
++
++					dma_free_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
++							addr0, mvpu_da_itcm);
++
++					return -ENOMEM;
++				}
++
++				pr_info("core 0 L1 kernel va = 0x%lx, core 0 L1 iova = %pad\n",
++					(unsigned long)addr1, &mvpu_da_l1);
++
++				memset(addr1, 0, PREEMPT_L1_BUFFER);
++
++			} else if (id == 1) {
++
++				addr0 = dma_alloc_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
++					&mvpu_da_itcm, GFP_KERNEL);
++				preempt_buffer->itcm_kernel_addr_core_1[level] = addr0;
++
++				info->itcm_buffer_core_1[level] = (uint32_t) mvpu_da_itcm;
++
++				if (addr0 == NULL || mvpu_da_itcm == 0) {
++					pr_info("dma_alloc_coherent fail\n");
++					return -ENOMEM;
++				}
++
++				pr_info("addr0 = 0x%lx, mvpu_da_itcm = %pad\n",
++					(unsigned long)addr0, &mvpu_da_itcm);
++
++				memset(addr0, 0, PREEMPT_ITCM_BUFFER);
++
++				addr1 = dma_alloc_coherent(apu->dev, PREEMPT_L1_BUFFER,
++					&mvpu_da_l1, GFP_KERNEL);
++
++				preempt_buffer->l1_kernel_addr_core_1[level] = addr1;
++				info->l1_buffer_core_1[level] = mvpu_da_l1;
++
++				if (addr1 == NULL || mvpu_da_l1 == 0) {
++					pr_info("dma_alloc_coherent fail\n");
++					dma_free_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
++						addr0, mvpu_da_itcm);
++					return -ENOMEM;
++				}
++
++				pr_info("addr0 = 0x%lx, mvpu_da_itcm = %pad\n",
++					(unsigned long)addr1, &mvpu_da_l1);
++
++				memset(addr1, 0, PREEMPT_L1_BUFFER);
++
++			} else {
++				pr_info("nr_core_ids error\n");
++			}
++		}
++	}
++	return 0;
++}
++EXPORT_SYMBOL_NS(mvpu_config_init, "MTK_APU_MVPU");
++
++int mvpu_config_remove(struct mtk_apu *apu)
++{
++	int id, level = 0;
++	struct mtk_apu_mvpu_preempt_data *info;
++	struct mvpu_preempt_buffer *preempt_buffer = &g_mvpu_platdata->preempt_buffer;
++	uint32_t nr_core_ids = g_mvpu_platdata->core_num;
++	uint32_t sw_preemption_level = g_mvpu_platdata->sw_preemption_level;
++
++	info = (struct mtk_apu_mvpu_preempt_data *) get_mtk_apu_config_user_ptr(
++		apu->conf_buf, eMVPU_PREEMPT_DATA);
++
++	for (id = 0; id < nr_core_ids; id++) {
++		for (level = 0; level < sw_preemption_level; level++) {
++
++			if (id == 0) {
++
++				if (!preempt_buffer->l1_kernel_addr_core_0[level] ||
++					!info->l1_buffer_core_0[level]) {
++					dma_free_coherent(apu->dev, PREEMPT_L1_BUFFER,
++					preempt_buffer->l1_kernel_addr_core_0[level],
++					info->l1_buffer_core_0[level]);
++				}
++
++				if (!preempt_buffer->itcm_kernel_addr_core_0[level] ||
++					!info->itcm_buffer_core_0[level]) {
++					dma_free_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
++					preempt_buffer->itcm_kernel_addr_core_0[level],
++					info->itcm_buffer_core_0[level]);
++				}
++
++			} else {
++				if (!preempt_buffer->l1_kernel_addr_core_1[level] ||
++					!info->l1_buffer_core_1[level]) {
++					dma_free_coherent(apu->dev, PREEMPT_L1_BUFFER,
++					preempt_buffer->l1_kernel_addr_core_1[level],
++					info->l1_buffer_core_1[level]);
++				}
++
++				if (!preempt_buffer->itcm_kernel_addr_core_1[level] ||
++					!info->itcm_buffer_core_1[level]) {
++					dma_free_coherent(apu->dev, PREEMPT_ITCM_BUFFER,
++					preempt_buffer->itcm_kernel_addr_core_1[level],
++					info->itcm_buffer_core_1[level]);
++				}
++			}
++
++		}
++	}
++	return 0;
++}
++EXPORT_SYMBOL_NS(mvpu_config_remove, "MTK_APU_MVPU");
+diff --git a/drivers/soc/mediatek/apusys/mvpu/common/mvpu_driver.c b/drivers/soc/mediatek/apusys/mvpu/common/mvpu_driver.c
+index af84d0b45..91005f0d2 100644
+--- a/drivers/soc/mediatek/apusys/mvpu/common/mvpu_driver.c
++++ b/drivers/soc/mediatek/apusys/mvpu/common/mvpu_driver.c
+@@ -1,183 +1,182 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright (c) 2020 MediaTek Inc.
+- */
+-
+-#include <linux/device.h>
+-#include <linux/kernel.h>
+-#include <linux/module.h>
+-#include <linux/platform_device.h>
+-
+-#include "linux/soc/mediatek/mtk_apu_device.h"
+-#include "linux/remoteproc/mtk_apu_config.h"
+-
+-#include "mvpu_plat.h"
+-#include "mvpu_sysfs.h"
+-#include "mvpu_driver.h"
+-
+-static struct apusys_device mvpu_apusys_dev;
+-
+-static int mvpu_dma_init(struct platform_device *pdev)
+-{
+-	int ret = 0;
+-	struct device *dev = &pdev->dev;
+-	uint64_t mask = g_mvpu_platdata->dma_mask;
+-
+-	ret = dma_set_mask_and_coherent(dev, mask);
+-	if (ret) {
+-		dev_info(dev, "%s: unable to set DMA mask coherent: %d\n", __func__, ret);
+-		return ret;
+-	}
+-
+-	dev_info(dev, "%s: dma_set_mask_and_coherent 0x%llx\n", __func__, mask);
+-
+-	ret = dma_set_mask(dev, mask);
+-	if (ret) {
+-		dev_info(dev, "%s: unable to set DMA mask: %d\n", __func__, ret);
+-		return ret;
+-	}
+-
+-	dev_info(dev, "%s: dma_set_mask 0x%llx\n", __func__, mask);
+-
+-	return ret;
+-}
+-
+-static int mvpu_apusys_register(struct platform_device *pdev)
+-{
+-	int ret = 0;
+-	struct device *dev = &pdev->dev;
+-
+-	mvpu_apusys_dev.dev_type = APUSYS_DEVICE_MVPU;
+-	mvpu_apusys_dev.preempt_type = APUSYS_PREEMPT_NONE;
+-	mvpu_apusys_dev.preempt_level = 0;
+-	mvpu_apusys_dev.send_cmd = g_mvpu_platdata->ops->mvpu_handler_lite;
+-	mvpu_apusys_dev.idx = 0;
+-
+-	ret = apusys_register_device(&mvpu_apusys_dev);
+-	if (ret)
+-		dev_info(dev, "%s: failed to register apusys (%d)\n", __func__, ret);
+-
+-	return ret;
+-}
+-
+-static int mvpu_suspend(struct platform_device *pdev, pm_message_t mesg)
+-{
+-	struct device *dev = &pdev->dev;
+-
+-	dev_info(dev, "%s +\n", __func__);
+-	return 0;
+-}
+-
+-static int mvpu_resume(struct platform_device *pdev)
+-{
+-	struct device *dev = &pdev->dev;
+-
+-	dev_info(dev, "%s +\n", __func__);
+-	return 0;
+-}
+-
+-static int mvpu_probe(struct platform_device *pdev)
+-{
+-	struct device *dev = &pdev->dev;
+-
+-	dev_info(dev, "%s +\n", __func__);
+-
+-	if (mvpu_platdata_init(pdev)) {
+-		dev_info(dev, "%s: get plat info fail\n", __func__);
+-		return -EINVAL;
+-	}
+-	dev_info(dev, "%s: get plat info pass\n", __func__);
+-
+-	if (mvpu_apusys_register(pdev)) {
+-		dev_info(dev, "%s: apusys dev register fail, defer probe\n", __func__);
+-		return -EPROBE_DEFER;
+-	}
+-	dev_info(dev, "%s: apusys dev register pass\n", __func__);
+-
+-	g_mvpu_platdata->ops->mvpu_handler_lite_init();
+-
+-	if (mvpu_dma_init(pdev)) {
+-		dev_info(dev, "%s: dma init fail\n", __func__);
+-		return -EINVAL;
+-	}
+-	dev_info(dev, "%s: dma init pass\n", __func__);
+-
+-	if (g_mvpu_platdata->sw_ver == MVPU_SW_VER_MVPU20 || g_mvpu_platdata->sw_ver == MVPU_SW_VER_MVPU25 ||
+-		g_mvpu_platdata->sw_ver == MVPU_SW_VER_MVPU25a) {
+-		if (g_mvpu_platdata->sec_ops->mvpu_sec_init(dev)) {
+-			dev_info(dev, "%s: sec init fail\n", __func__);
+-			return -EINVAL;
+-		}
+-		dev_info(dev, "%s: sec init pass\n", __func__);
+-
+-		if (g_mvpu_platdata->sec_ops->mvpu_load_img(dev)) {
+-			dev_info(dev, "%s: load img fail\n", __func__);
+-			return -EINVAL;
+-		}
+-		dev_info(dev, "%s: load img pass\n", __func__);
+-	}
+-
+-	if (mvpu_sysfs_init()) {
+-		dev_info(dev, "%s: sysfs init fail\n", __func__);
+-		return -EINVAL;
+-	}
+-	dev_info(dev, "%s: sysfs init pass\n", __func__);
+-
+-	if (g_mvpu_platdata->ops->mvpu_ipi_init()) {
+-		dev_info(dev, "%s: ipi init fail\n", __func__);
+-		return -EINVAL;
+-	}
+-	dev_info(dev, "%s: ipi init pass\n", __func__);
+-
+-	dev_info(dev, "%s probe pass\n", __func__);
+-	return 0;
+-}
+-
+-static int mvpu_remove(struct platform_device *pdev)
+-{
+-	struct device *dev = &pdev->dev;
+-
+-	dev_info(dev, "%s +\n", __func__);
+-	g_mvpu_platdata->ops->mvpu_ipi_deinit();
+-	mvpu_sysfs_exit();
+-
+-	return 0;
+-}
+-
+-static struct platform_driver mvpu_driver = {
+-	.probe = mvpu_probe,
+-	.remove = mvpu_remove,
+-	.suspend = mvpu_suspend,
+-	.resume = mvpu_resume,
+-	.driver = {
+-		.name = "mtk_mvpu",
+-		.owner = THIS_MODULE,
+-	}
+-};
+-
+-int mvpu_init(void)
+-{
+-	pr_info("%s +\n", __func__);
+-	mvpu_driver.driver.of_match_table = mvpu_plat_get_device();
+-
+-	if (platform_driver_register(&mvpu_driver) != 0) {
+-		pr_info("%s: register platform driver fail\n", __func__);
+-		return -ENODEV;
+-	}
+-	pr_info("%s: register platform driver pass\n", __func__);
+-
+-	return 0;
+-}
+-
+-void mvpu_exit(void)
+-{
+-	platform_driver_unregister(&mvpu_driver);
+-}
+-
+-MODULE_IMPORT_NS(DMA_BUF);
+-MODULE_IMPORT_NS(MTK_APU_MDW);
+-
+-module_init(mvpu_init);
+-module_exit(mvpu_exit);
+-MODULE_DESCRIPTION("APU MVPU Driver");
+-MODULE_LICENSE("GPL");
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Copyright (c) 2020 MediaTek Inc.
++ */
++
++#include <linux/device.h>
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/platform_device.h>
++
++#include "linux/soc/mediatek/mtk_apu_device.h"
++#include "linux/remoteproc/mtk_apu_config.h"
++
++#include "mvpu_plat.h"
++#include "mvpu_sysfs.h"
++#include "mvpu_driver.h"
++
++static struct apusys_device mvpu_apusys_dev;
++
++static int mvpu_dma_init(struct platform_device *pdev)
++{
++	int ret = 0;
++	struct device *dev = &pdev->dev;
++	uint64_t mask = g_mvpu_platdata->dma_mask;
++
++	ret = dma_set_mask_and_coherent(dev, mask);
++	if (ret) {
++		dev_info(dev, "%s: unable to set DMA mask coherent: %d\n", __func__, ret);
++		return ret;
++	}
++
++	dev_info(dev, "%s: dma_set_mask_and_coherent 0x%llx\n", __func__, mask);
++
++	ret = dma_set_mask(dev, mask);
++	if (ret) {
++		dev_info(dev, "%s: unable to set DMA mask: %d\n", __func__, ret);
++		return ret;
++	}
++
++	dev_info(dev, "%s: dma_set_mask 0x%llx\n", __func__, mask);
++
++	return ret;
++}
++
++static int mvpu_apusys_register(struct platform_device *pdev)
++{
++	int ret = 0;
++	struct device *dev = &pdev->dev;
++
++	mvpu_apusys_dev.dev_type = APUSYS_DEVICE_MVPU;
++	mvpu_apusys_dev.preempt_type = APUSYS_PREEMPT_NONE;
++	mvpu_apusys_dev.preempt_level = 0;
++	mvpu_apusys_dev.send_cmd = g_mvpu_platdata->ops->mvpu_handler_lite;
++	mvpu_apusys_dev.idx = 0;
++
++	ret = apusys_register_device(&mvpu_apusys_dev);
++	if (ret)
++		dev_info(dev, "%s: failed to register apusys (%d)\n", __func__, ret);
++
++	return ret;
++}
++
++static int mvpu_suspend(struct platform_device *pdev, pm_message_t mesg)
++{
++	struct device *dev = &pdev->dev;
++
++	dev_info(dev, "%s +\n", __func__);
++	return 0;
++}
++
++static int mvpu_resume(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++
++	dev_info(dev, "%s +\n", __func__);
++	return 0;
++}
++
++static int mvpu_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++
++	dev_info(dev, "%s +\n", __func__);
++
++	if (mvpu_platdata_init(pdev)) {
++		dev_info(dev, "%s: get plat info fail\n", __func__);
++		return -EINVAL;
++	}
++	dev_info(dev, "%s: get plat info pass\n", __func__);
++
++	if (mvpu_apusys_register(pdev)) {
++		dev_info(dev, "%s: apusys dev register fail, defer probe\n", __func__);
++		return -EPROBE_DEFER;
++	}
++	dev_info(dev, "%s: apusys dev register pass\n", __func__);
++
++	g_mvpu_platdata->ops->mvpu_handler_lite_init();
++
++	if (mvpu_dma_init(pdev)) {
++		dev_info(dev, "%s: dma init fail\n", __func__);
++		return -EINVAL;
++	}
++	dev_info(dev, "%s: dma init pass\n", __func__);
++
++	if (g_mvpu_platdata->sw_ver == MVPU_SW_VER_MVPU20 || g_mvpu_platdata->sw_ver == MVPU_SW_VER_MVPU25 ||
++		g_mvpu_platdata->sw_ver == MVPU_SW_VER_MVPU25a) {
++		if (g_mvpu_platdata->sec_ops->mvpu_sec_init(dev)) {
++			dev_info(dev, "%s: sec init fail\n", __func__);
++			return -EINVAL;
++		}
++		dev_info(dev, "%s: sec init pass\n", __func__);
++
++		if (g_mvpu_platdata->sec_ops->mvpu_load_img(dev)) {
++			dev_info(dev, "%s: load img fail\n", __func__);
++			return -EINVAL;
++		}
++		dev_info(dev, "%s: load img pass\n", __func__);
++	}
++
++	if (mvpu_sysfs_init()) {
++		dev_info(dev, "%s: sysfs init fail\n", __func__);
++		return -EINVAL;
++	}
++	dev_info(dev, "%s: sysfs init pass\n", __func__);
++
++	if (g_mvpu_platdata->ops->mvpu_ipi_init()) {
++		dev_info(dev, "%s: ipi init fail\n", __func__);
++		return -EINVAL;
++	}
++	dev_info(dev, "%s: ipi init pass\n", __func__);
++
++	dev_info(dev, "%s probe pass\n", __func__);
++	return 0;
++}
++
++static void mvpu_remove(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++
++	dev_info(dev, "%s +\n", __func__);
++	g_mvpu_platdata->ops->mvpu_ipi_deinit();
++	mvpu_sysfs_exit();
++
++}
++
++static struct platform_driver mvpu_driver = {
++	.probe = mvpu_probe,
++	.remove = mvpu_remove,
++	.suspend = mvpu_suspend,
++	.resume = mvpu_resume,
++	.driver = {
++		.name = "mtk_mvpu",
++		.owner = THIS_MODULE,
++	}
++};
++
++int mvpu_init(void)
++{
++	pr_info("%s +\n", __func__);
++	mvpu_driver.driver.of_match_table = mvpu_plat_get_device();
++
++	if (platform_driver_register(&mvpu_driver) != 0) {
++		pr_info("%s: register platform driver fail\n", __func__);
++		return -ENODEV;
++	}
++	pr_info("%s: register platform driver pass\n", __func__);
++
++	return 0;
++}
++
++void mvpu_exit(void)
++{
++	platform_driver_unregister(&mvpu_driver);
++}
++
++MODULE_IMPORT_NS("DMA_BUF");
++MODULE_IMPORT_NS("MTK_APU_MDW");
++
++module_init(mvpu_init);
++module_exit(mvpu_exit);
++MODULE_DESCRIPTION("APU MVPU Driver");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/soc/mediatek/apusys/mvpu/platform/v2/2.5/mvpu25_sec.c b/drivers/soc/mediatek/apusys/mvpu/platform/v2/2.5/mvpu25_sec.c
+index 19b6552af..14f9ba0cc 100644
+--- a/drivers/soc/mediatek/apusys/mvpu/platform/v2/2.5/mvpu25_sec.c
++++ b/drivers/soc/mediatek/apusys/mvpu/platform/v2/2.5/mvpu25_sec.c
+@@ -30,6 +30,17 @@
+ #include "mvpu_driver.h"
+ #include "mvpu25_sec.h"
+ 
++/*
++ * navi: dma_heap_find/dma_heap_buffer_alloc/dma_heap_put есть только в
++ * Android-ядре (chromeos-6.6). Пул хешей MVPU пока отключён: заглушки
++ * возвращают ошибку, MDLA этот путь не использует.
++ */
++static inline struct dma_heap *dma_heap_find(const char *name) { return NULL; }
++static inline struct dma_buf *dma_heap_buffer_alloc(struct dma_heap *heap, size_t len,
++						    u32 fd_flags, u64 heap_flags)
++{ return ERR_PTR(-EOPNOTSUPP); }
++static inline void dma_heap_put(struct dma_heap *heap) { }
++
+ //#define FULL_RP_INFO
+ 
+ void mvpu25_set_sec_log_lvl(int log_lvl)
+@@ -2696,4 +2707,4 @@ int mvpu25_sec_sysfs_init(struct kobject *root_dir)
+ 	return sysfs_create_file(root_dir, &get_mvpu_img.attr);
+ }
+ 
+-MODULE_IMPORT_NS(DMA_BUF);
++MODULE_IMPORT_NS("DMA_BUF");
+diff --git a/drivers/soc/mediatek/apusys/power/mtk_apu_pwr_ipi_tx.c b/drivers/soc/mediatek/apusys/power/mtk_apu_pwr_ipi_tx.c
+index ce892887f..0b4a1b4ff 100644
+--- a/drivers/soc/mediatek/apusys/power/mtk_apu_pwr_ipi_tx.c
++++ b/drivers/soc/mediatek/apusys/power/mtk_apu_pwr_ipi_tx.c
+@@ -279,4 +279,4 @@ static struct rpmsg_driver apu_pwr_tx_rpmsg_drv = {
+ module_rpmsg_driver(apu_pwr_tx_rpmsg_drv);
+ MODULE_LICENSE("GPL");
+ MODULE_DESCRIPTION("MediaTek apu-tx-ipi rpmsg driver");
+-MODULE_IMPORT_NS(MTK_APU_PWR);
++MODULE_IMPORT_NS("MTK_APU_PWR");
+diff --git a/drivers/soc/mediatek/apusys/power/mtk_aputop_drv.c b/drivers/soc/mediatek/apusys/power/mtk_aputop_drv.c
+index 20d4ce494..74c2a1dc3 100644
+--- a/drivers/soc/mediatek/apusys/power/mtk_aputop_drv.c
++++ b/drivers/soc/mediatek/apusys/power/mtk_aputop_drv.c
+@@ -9,6 +9,7 @@
+ #include <linux/pm_runtime.h>
+ #include <linux/soc/mediatek/mtk_apu_pwr.h>
+ #include "mtk_apu_top.h"
++#include <linux/of.h>
+ 
+ static int mtk_apu_top_probe(struct platform_device *pdev)
+ {
+@@ -64,7 +65,7 @@ static const struct dev_pm_ops mtk_aputop_pm_ops = {
+ static struct platform_driver mtk_apu_top_drv = {
+ 	.probe = mtk_apu_top_probe,
+ 	// TODO: will change the name to ".remove" when sending upstream
+-	.remove_new = mtk_apu_top_remove,
++	.remove = mtk_apu_top_remove,
+ 	.driver = {
+ 		.name = "apu_top_3",
+ 		.pm = &mtk_aputop_pm_ops,
+@@ -91,7 +92,7 @@ int mtk_apu_get_rpc_status(struct platform_device *pdev)
+ 
+ 	return pwr_data->get_rpc_status(pdev);
+ }
+-EXPORT_SYMBOL_NS(mtk_apu_get_rpc_status, MTK_APU_PWR);
++EXPORT_SYMBOL_NS(mtk_apu_get_rpc_status, "MTK_APU_PWR");
+ 
+ int mtk_apu_get_rpc_pwr_status(struct platform_device *pdev)
+ {
+@@ -112,7 +113,7 @@ int mtk_apu_get_rpc_pwr_status(struct platform_device *pdev)
+ 
+ 	return pwr_data->get_rpc_pwr_status(pdev);
+ }
+-EXPORT_SYMBOL_NS(mtk_apu_get_rpc_pwr_status, MTK_APU_PWR);
++EXPORT_SYMBOL_NS(mtk_apu_get_rpc_pwr_status, "MTK_APU_PWR");
+ 
+ MODULE_SOFTDEP("pre: mtk-apu-mailbox");
+ 
+diff --git a/drivers/soc/mediatek/apusys/power/platform/mt8196_aputop.c b/drivers/soc/mediatek/apusys/power/platform/mt8196_aputop.c
+index a07bfec05..f94874be0 100644
+--- a/drivers/soc/mediatek/apusys/power/platform/mt8196_aputop.c
++++ b/drivers/soc/mediatek/apusys/power/platform/mt8196_aputop.c
+@@ -23,6 +23,7 @@
+ #include <linux/soc/mediatek/mtk_apu_pwr.h>
+ #include "../mtk_apu_pwr_ipi.h"
+ #include "../mtk_apu_top.h"
++#include <linux/of_platform.h>
+ 
+ /* RPC offset define */
+ #define MTK_APU_RPC_STATUS_1		(0x0034)
+diff --git a/include/linux/devfreq.h b/include/linux/devfreq.h
+index dc1075dc3..2101885d5 100644
+--- a/include/linux/devfreq.h
++++ b/include/linux/devfreq.h
+@@ -20,6 +20,7 @@
+ #define DEVFREQ_GOV_PERFORMANCE		"performance"
+ #define DEVFREQ_GOV_POWERSAVE		"powersave"
+ #define DEVFREQ_GOV_USERSPACE		"userspace"
++#define DEVFREQ_GOV_MTKEB		"mtkeb"	/* navi: регулятор APU MediaTek (chromeos-6.6) */
+ #define DEVFREQ_GOV_PASSIVE		"passive"
+ 
+ /* DEVFREQ notifier interface */
+diff --git a/include/linux/remoteproc/mtk_apu_ipi.h b/include/linux/remoteproc/mtk_apu_ipi.h
+index a2ac9d0e6..83eb155e9 100644
+--- a/include/linux/remoteproc/mtk_apu_ipi.h
++++ b/include/linux/remoteproc/mtk_apu_ipi.h
+@@ -8,6 +8,9 @@
+ 
+ #include <linux/rpmsg/mtk_rpmsg.h>
+ 
++/* navi: в chromeos-6.6 объявлен в linux/rpmsg/mtk_rpmsg.h */
++typedef int (*ipi_top_handler_t)(void *data, unsigned int len, void *priv);
++
+ #define MTK_APU_FW_VER_LEN		(250)
+ #define MTK_APU_SHARE_BUFFER_SIZE	(256)
+ #define MTK_APU_SHARE_BUF_SIZE		(round_up(sizeof(struct mtk_share_obj)*2, PAGE_SIZE))
+diff --git a/include/linux/soc/mediatek/apummu_mem_def.h b/include/linux/soc/mediatek/apummu_mem_def.h
+index ce643d928..4d31186b9 100644
+--- a/include/linux/soc/mediatek/apummu_mem_def.h
++++ b/include/linux/soc/mediatek/apummu_mem_def.h
+@@ -57,6 +57,7 @@ struct apummu_mem {
+ 	struct dma_buf_attachment *attach;
+ 	struct sg_table *sgt;
+ 	struct list_head list;
++	struct device *dma_dev;	/* navi: устройство, на котором выделена память (apusys_rv за SMMU) */
+ };
+ #endif
+ #endif
+-- 
+2.47.3
+

@@ -1,0 +1,104 @@
+From 54b3c0835de18a62eb6531a39e12f8e7b13fd3de Mon Sep 17 00:00:00 2001
+From: navi <navi@localhost>
+Date: Wed, 23 Dec 2026 18:29:49 +0100
+Subject: [PATCH 4/7] =?UTF-8?q?APU:=20rx=5Fcallback=5Fbh=20=D1=87=D0=B5?=
+ =?UTF-8?q?=D1=80=D0=B5=D0=B7=20=D0=BE=D0=B1=D1=91=D1=80=D1=82=D0=BA=D1=83?=
+ =?UTF-8?q?=20mtk=5Fapu=5Fmbox=5Fclient=20=D0=B2=D0=BC=D0=B5=D1=81=D1=82?=
+ =?UTF-8?q?=D0=BE=20=D0=BF=D1=80=D0=B0=D0=B2=D0=BA=D0=B8=20=D1=8F=D0=B4?=
+ =?UTF-8?q?=D1=80=D0=B0=20mailbox?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ drivers/mailbox/mtk-apu-mailbox.c                |  8 +++++++-
+ drivers/remoteproc/mediatek_apusys/mtk_apu_ipi.c |  4 ++--
+ include/linux/mailbox/mtk-apu-mailbox.h          | 13 +++++++++++++
+ include/linux/remoteproc/mtk_apu.h               |  3 ++-
+ 4 files changed, 24 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/mailbox/mtk-apu-mailbox.c b/drivers/mailbox/mtk-apu-mailbox.c
+index 98bc7ab43..a8c44b802 100644
+--- a/drivers/mailbox/mtk-apu-mailbox.c
++++ b/drivers/mailbox/mtk-apu-mailbox.c
+@@ -72,7 +72,13 @@ static irqreturn_t mtk_apu_mailbox_irq_thread(int irq, void *data)
+ 	struct mtk_apu_mailbox *apu_mbox = get_mtk_apu_mailbox(chan->mbox);
+ 	struct mbox_chan *link = &apu_mbox->mbox.chans[0];
+ 
+-	mbox_chan_received_data_bh(link, apu_mbox->msgs.data);
++	struct mtk_apu_mbox_client *acl;
++
++	if (!link->cl)
++		return IRQ_HANDLED;
++	acl = container_of(link->cl, struct mtk_apu_mbox_client, cl);
++	if (acl->rx_callback_bh)
++		acl->rx_callback_bh(link->cl, apu_mbox->msgs.data);
+ 
+ 	return IRQ_HANDLED;
+ }
+diff --git a/drivers/remoteproc/mediatek_apusys/mtk_apu_ipi.c b/drivers/remoteproc/mediatek_apusys/mtk_apu_ipi.c
+index 6c78226d7..4f54818f3 100644
+--- a/drivers/remoteproc/mediatek_apusys/mtk_apu_ipi.c
++++ b/drivers/remoteproc/mediatek_apusys/mtk_apu_ipi.c
+@@ -558,13 +558,13 @@ int mtk_apu_ipi_init(struct platform_device *pdev, struct mtk_apu *apu)
+ 	/* add rpmsg subdev */
+ 	mtk_apu_add_rpmsg_subdev(apu);
+ 
+-	cl = &apu->cl;
++	cl = &apu->acl.cl;
+ 	cl->dev = dev;
+ 	cl->tx_block = true;
+ 	cl->tx_tout = MTK_APU_MBOX_TIMEOUT;
+ 	cl->knows_txdone = false;
+ 	cl->rx_callback = mtk_apu_ipi_handle_rx;
+-	cl->rx_callback_bh = mtk_apu_ipi_bottom_handle;
++	apu->acl.rx_callback_bh = mtk_apu_ipi_bottom_handle;
+ 	cl->tx_done = mtk_apu_ipi_tx_done;
+ 
+ 	apu->ch = mbox_request_channel(cl, 0);
+diff --git a/include/linux/mailbox/mtk-apu-mailbox.h b/include/linux/mailbox/mtk-apu-mailbox.h
+index 0afce8848..af580b3fc 100644
+--- a/include/linux/mailbox/mtk-apu-mailbox.h
++++ b/include/linux/mailbox/mtk-apu-mailbox.h
+@@ -12,4 +12,17 @@ struct mtk_apu_mailbox_msg {
+ 	u32 *data;
+ };
+ 
++#include <linux/mailbox_client.h>
++
++/*
++ * navi: в chromeos-6.6 нижняя половина приёма сделана через поле
++ * mbox_client.rx_callback_bh в ядре mailbox. Чтобы не менять ядро,
++ * клиент APU встраивает mbox_client в эту обёртку, а контроллер
++ * mtk-apu-mailbox вызывает rx_callback_bh из своего потокового IRQ.
++ */
++struct mtk_apu_mbox_client {
++	struct mbox_client cl;
++	void (*rx_callback_bh)(struct mbox_client *cl, void *mssg);
++};
++
+ #endif /* __MTK_APU_MAILBOX_H__ */
+diff --git a/include/linux/remoteproc/mtk_apu.h b/include/linux/remoteproc/mtk_apu.h
+index 566dfa84d..8051988ea 100644
+--- a/include/linux/remoteproc/mtk_apu.h
++++ b/include/linux/remoteproc/mtk_apu.h
+@@ -8,6 +8,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/spinlock.h>
+ #include <linux/mailbox_client.h>
++#include <linux/mailbox/mtk-apu-mailbox.h>
+ #include <linux/regmap.h>
+ 
+ #include <linux/remoteproc/mtk_apu_config.h>
+@@ -121,7 +122,7 @@ struct mtk_apu {
+ 	struct mtk_apu_hw_logger *hw_logger_data;
+ 
+ 	/* mailbox */
+-	struct mbox_client cl;
++	struct mtk_apu_mbox_client acl;	/* navi: mbox_client + rx_callback_bh */
+ 	struct mbox_chan *ch;
+ 
+ 	/* Buffer to place config area */
+-- 
+2.47.3
+

@@ -1,0 +1,105 @@
+From 087e02f560d18e90a28b151f264d81b32ba670a4 Mon Sep 17 00:00:00 2001
+From: navi <navi@localhost>
+Date: Wed, 23 Dec 2026 19:03:47 +0100
+Subject: [PATCH 7/7] iommu/arm-smmu-v3: put the power vote taken in probe and
+ on attach_prepare failure
+
+arm_smmu_device_probe() took arm_smmu_rpm_get() but never dropped it on
+success (and on most error paths); attach_dev leaked it when
+arm_smmu_attach_prepare() failed. On MT8196 the APU SMMU vote is APU
+mailbox SEMA1 held by the AP: the APU microP firmware then holds SEMA0
+forever and every APUSYS_PWR_TOP_ON SMC fails with -EBUSY. Matches the
+ChromeOS kernel. Also demote the parent-not-ready deferral message to
+dev_dbg (it is a normal probe deferral).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../arm/arm-smmu-v3/arm-smmu-v3-mediatek.c    |  2 +-
+ drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.c   | 23 +++++++++++--------
+ 2 files changed, 14 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3-mediatek.c b/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3-mediatek.c
+index dc0e183b4..b6983f1aa 100644
+--- a/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3-mediatek.c
++++ b/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3-mediatek.c
+@@ -548,7 +548,7 @@ struct arm_smmu_device *arm_smmu_v3_impl_mtk_init(struct arm_smmu_device *smmu)
+ 		}
+ 
+ 		if (!platform_get_drvdata(parent_pdev)) {
+-			dev_err(dev, "Delay since its parent driver is not ready.\n");
++			dev_dbg(dev, "Delay since its parent driver is not ready.\n");
+ 			return ERR_PTR(-EPROBE_DEFER);
+ 		}
+ 	}
+diff --git a/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.c b/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.c
+index 98c30bdc1..367735d0f 100644
+--- a/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.c
++++ b/drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3.c
+@@ -3729,6 +3729,7 @@ static int arm_smmu_attach_dev(struct iommu_domain *domain, struct device *dev,
+ 	ret = arm_smmu_attach_prepare(&state, domain);
+ 	if (ret) {
+ 		mutex_unlock(&arm_smmu_asid_lock);
++		arm_smmu_rpm_put(smmu);
+ 		return ret;
+ 	}
+ 
+@@ -5664,15 +5665,13 @@ static int arm_smmu_device_probe(struct platform_device *pdev)
+ 
+ 	/* Probe the h/w */
+ 	ret = arm_smmu_device_hw_probe(smmu);
+-	if (ret) {
+-		arm_smmu_rpm_put(smmu);
+-		return ret;
+-	}
++	if (ret)
++		goto out_put_rpm;
+ 
+ 	/* Initialise in-memory data structures */
+ 	ret = arm_smmu_init_structures(smmu);
+ 	if (ret)
+-		return ret;
++		goto out_put_rpm;
+ 
+ 	/* Record our private device structure */
+ 	platform_set_drvdata(pdev, smmu);
+@@ -5684,28 +5683,32 @@ static int arm_smmu_device_probe(struct platform_device *pdev)
+ 	ret = arm_smmu_device_reset(smmu);
+ 	if (ret) {
+ 		arm_smmu_device_disable(smmu);
+-		return ret;
++		goto out_put_rpm;
+ 	}
+ 
+ 	/* Register last so it unwinds first, while the CMDQ is still up. */
+ 	ret = devm_add_action_or_reset(smmu->dev, arm_smmu_disable_action, smmu);
+ 	if (ret)
+-		return ret;
++		goto out_put_rpm;
+ 
+ 	/* And we're up. Go go go! */
+ 	ret = iommu_device_sysfs_add(&smmu->iommu, dev, NULL,
+ 				     "smmu3.%pa", &ioaddr);
+ 	if (ret)
+-		return ret;
++		goto out_put_rpm;
+ 
+ 	ret = iommu_device_register(&smmu->iommu, &arm_smmu_ops, dev);
+ 	if (ret) {
+ 		dev_err(dev, "Failed to register iommu\n");
+ 		iommu_device_sysfs_remove(&smmu->iommu);
+-		return ret;
++		goto out_put_rpm;
+ 	}
+ 
+-	return 0;
++	ret = 0;
++out_put_rpm:
++	/* drop the vote taken above (APU: releases mbox SEMA1, else NPU fw deadlocks) */
++	arm_smmu_rpm_put(smmu);
++	return ret;
+ }
+ 
+ static void arm_smmu_device_remove(struct platform_device *pdev)
+-- 
+2.47.3
+

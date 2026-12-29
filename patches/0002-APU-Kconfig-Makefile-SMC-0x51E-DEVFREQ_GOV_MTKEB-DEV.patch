@@ -1,0 +1,180 @@
+From a592374a789f20c25997f68285ce0dad0605116f Mon Sep 17 00:00:00 2001
+From: navi <navi@localhost>
+Date: Wed, 23 Dec 2026 18:28:36 +0100
+Subject: [PATCH 2/7] =?UTF-8?q?APU:=20=D0=BF=D0=BE=D0=B4=D0=BA=D0=BB=D1=8E?=
+ =?UTF-8?q?=D1=87=D0=B5=D0=BD=D0=B8=D0=B5=20=D0=BA=20Kconfig/Makefile,=20S?=
+ =?UTF-8?q?MC=200x51E,=20=D0=B1=D0=B5=D0=B7=20DEVFREQ=5FGOV=5FMTKEB=20?=
+ =?UTF-8?q?=D0=B8=20DEVICE=5FMODULES=5FREL=5FDIR?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ drivers/mailbox/Kconfig                  |  9 +++++++++
+ drivers/mailbox/Makefile                 |  2 ++
+ drivers/remoteproc/Kconfig               | 13 +++++++++++++
+ drivers/remoteproc/Makefile              | 10 ++++++++++
+ drivers/soc/mediatek/Kconfig             |  2 ++
+ drivers/soc/mediatek/Makefile            |  1 +
+ drivers/soc/mediatek/apusys/Kconfig      |  2 --
+ drivers/soc/mediatek/apusys/Makefile     |  8 ++++----
+ include/linux/soc/mediatek/mtk_sip_svc.h |  3 +++
+ 9 files changed, 44 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/mailbox/Kconfig b/drivers/mailbox/Kconfig
+index e4aac3801..8ceada224 100644
+--- a/drivers/mailbox/Kconfig
++++ b/drivers/mailbox/Kconfig
+@@ -284,6 +284,15 @@ config MTK_ADSP_MBOX
+           between processors with ADSP. It will place the message to share
+ 	  buffer and will access the ipc control.
+ 
++config MTK_APU_MBOX
++	tristate "MediaTek APU Mailbox Support"
++	depends on ARCH_MEDIATEK || COMPILE_TEST
++	help
++	  Say yes here to add support for the MediaTek APU Mailbox
++	  driver. The mailbox implementation provides access from the
++	  application processor to the MediaTek AI Processing Unit.
++	  If unsure say N.
++
+ config MTK_CMDQ_MBOX
+ 	tristate "MediaTek CMDQ Mailbox Support"
+ 	depends on ARCH_MEDIATEK || COMPILE_TEST
+diff --git a/drivers/mailbox/Makefile b/drivers/mailbox/Makefile
+index 594645d8e..2dc2350da 100644
+--- a/drivers/mailbox/Makefile
++++ b/drivers/mailbox/Makefile
+@@ -61,6 +61,8 @@ obj-$(CONFIG_STM32_IPCC) 	+= stm32-ipcc.o
+ 
+ obj-$(CONFIG_MTK_ADSP_MBOX)	+= mtk-adsp-mailbox.o
+ 
++obj-$(CONFIG_MTK_APU_MBOX)	+= mtk-apu-mailbox.o
++
+ obj-$(CONFIG_MTK_CMDQ_MBOX)	+= mtk-cmdq-mailbox.o
+ 
+ obj-$(CONFIG_MTK_GPUEB_MBOX)	+= mtk-gpueb-mailbox.o
+diff --git a/drivers/remoteproc/Kconfig b/drivers/remoteproc/Kconfig
+index 1f1d740ec..3f0ecee85 100644
+--- a/drivers/remoteproc/Kconfig
++++ b/drivers/remoteproc/Kconfig
+@@ -65,6 +65,19 @@ config INGENIC_VPU_RPROC
+ 	  This can be either built-in or a loadable module.
+ 	  If unsure say N.
+ 
++config MTK_APU_RPROC
++	tristate "MediaTek APU remoteproc support"
++	depends on ARCH_MEDIATEK || COMPILE_TEST
++	depends on ARM || ARM64
++	select MAILBOX
++	select MTK_APU_MBOX
++	select MTK_APUSYS_SUPPORT
++	help
++	  Say y here to support MediaTek AI Processing Unit Subsystem
++	  via the remote processor framework.
++
++	  It's safe to say N here.
++
+ config MTK_SCP
+ 	tristate "Mediatek SCP support"
+ 	depends on ARCH_MEDIATEK || COMPILE_TEST
+diff --git a/drivers/remoteproc/Makefile b/drivers/remoteproc/Makefile
+index 8803e3a20..8c82f57c1 100644
+--- a/drivers/remoteproc/Makefile
++++ b/drivers/remoteproc/Makefile
+@@ -15,6 +15,16 @@ obj-$(CONFIG_AMD_MBV_BRAM_REMOTEPROC)	+= amd_mbv_bram_rproc.o
+ obj-$(CONFIG_IMX_REMOTEPROC)		+= imx_rproc.o
+ obj-$(CONFIG_IMX_DSP_REMOTEPROC)	+= imx_dsp_rproc.o
+ obj-$(CONFIG_INGENIC_VPU_RPROC)		+= ingenic_rproc.o
++obj-$(CONFIG_MTK_APU_RPROC)		+= mtk_apusys.o
++mtk_apusys-objs				+= mediatek_apusys/mtk_apu_config.o
++mtk_apusys-objs				+= mediatek_apusys/mtk_apu_excep.o
++mtk_apusys-objs				+= mediatek_apusys/mtk_apu_ipi.o
++mtk_apusys-objs				+= mediatek_apusys/mtk_apu_loadimage.o
++mtk_apusys-objs				+= mediatek_apusys/mtk_apu_mem.o
++mtk_apusys-objs				+= mediatek_apusys/mtk_apu_rproc.o
++mtk_apusys-objs				+= mediatek_apusys/mtk_apu_timesync.o
++mtk_apusys-objs				+= mediatek_apusys/mtk_apu_hw_logger.o
++mtk_apusys-objs				+= mediatek_apusys/plat/mt8196_plat.o
+ obj-$(CONFIG_MTK_SCP)			+= mtk_scp.o mtk_scp_ipi.o
+ obj-$(CONFIG_MTK_VCP_RPROC)		+= mtk_vcp.o
+ mtk_vcp-$(CONFIG_MTK_VCP_RPROC)		+= mtk_vcp_rproc.o
+diff --git a/drivers/soc/mediatek/Kconfig b/drivers/soc/mediatek/Kconfig
+index 77f3bf129..e0ecfa03a 100644
+--- a/drivers/soc/mediatek/Kconfig
++++ b/drivers/soc/mediatek/Kconfig
+@@ -5,6 +5,8 @@
+ menu "MediaTek SoC drivers"
+ 	depends on ARCH_MEDIATEK || COMPILE_TEST
+ 
++source "drivers/soc/mediatek/apusys/Kconfig"
++
+ config MTK_CMDQ
+ 	tristate "MediaTek CMDQ Support"
+ 	depends on ARCH_MEDIATEK || COMPILE_TEST
+diff --git a/drivers/soc/mediatek/Makefile b/drivers/soc/mediatek/Makefile
+index 28c6b5a10..29a3fcd5b 100644
+--- a/drivers/soc/mediatek/Makefile
++++ b/drivers/soc/mediatek/Makefile
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0-only
++obj-y += apusys/
+ obj-$(CONFIG_MTK_CMDQ) += mtk-cmdq-helper.o
+ obj-$(CONFIG_MTK_TINYSYS_SCP) += mtk-tinysys-scp.o
+ obj-$(CONFIG_MTK_DEVAPC) += mtk-devapc.o
+diff --git a/drivers/soc/mediatek/apusys/Kconfig b/drivers/soc/mediatek/apusys/Kconfig
+index 64fc48de0..35e0d48e8 100644
+--- a/drivers/soc/mediatek/apusys/Kconfig
++++ b/drivers/soc/mediatek/apusys/Kconfig
+@@ -7,8 +7,6 @@ config MTK_APUSYS_SUPPORT
+ 	select MAILBOX
+ 	select MTK_APU_MBOX
+ 	select MTK_SCP
+-	select PM_DEVFREQ
+-	select DEVFREQ_GOV_MTKEB
+ 	help
+ 	  Enable Mediatek APUSYS feature for centralize control.
+ 	  Middleware and APU scheduler will control memory,
+diff --git a/drivers/soc/mediatek/apusys/Makefile b/drivers/soc/mediatek/apusys/Makefile
+index a1fbf41df..a6888e69f 100644
+--- a/drivers/soc/mediatek/apusys/Makefile
++++ b/drivers/soc/mediatek/apusys/Makefile
+@@ -5,7 +5,7 @@ obj-$(CONFIG_MTK_APUSYS_SUPPORT) += mtk_apu_mem.o
+ obj-$(CONFIG_MTK_APUSYS_SUPPORT) += mtk_apu_mvpu.o
+ obj-$(CONFIG_MTK_APUSYS_SUPPORT) += power/
+ 
+-APUSYS_PATH="$(srctree)/$(DEVICE_MODULES_REL_DIR)/drivers/soc/mediatek/apusys"
++APUSYS_PATH=$(srctree)/drivers/soc/mediatek/apusys
+ 
+ # midware
+ ccflags-y += -I$(APUSYS_PATH)/midware/2.0/
+@@ -60,9 +60,9 @@ mtk_apu_mem-objs += apu_mem/apummu/platform/apummu_device.o
+ mtk_apu_mem-objs += apu_mem/apummu/platform/apummu_plat.o
+ 
+ # mvpu
+-ccflags-y += -I$(srctree)/$(DEVICE_MODULES_REL_DIR)/drivers/soc/mediatek/apusys/mvpu/common/
+-ccflags-y += -I$(srctree)/$(DEVICE_MODULES_REL_DIR)/drivers/soc/mediatek/apusys/mvpu/platform/v2/
+-ccflags-y += -I$(srctree)/$(DEVICE_MODULES_REL_DIR)/drivers/soc/mediatek/apusys/mvpu/platform/v2/2.5/
++ccflags-y += -I$(srctree)/drivers/soc/mediatek/apusys/mvpu/common/
++ccflags-y += -I$(srctree)/drivers/soc/mediatek/apusys/mvpu/platform/v2/
++ccflags-y += -I$(srctree)/drivers/soc/mediatek/apusys/mvpu/platform/v2/2.5/
+ mtk_apu_mvpu-objs += mvpu/common/mvpu_driver.o
+ mtk_apu_mvpu-objs += mvpu/common/mvpu_plat.o
+ mtk_apu_mvpu-objs += mvpu/common/mvpu_sysfs.o
+diff --git a/include/linux/soc/mediatek/mtk_sip_svc.h b/include/linux/soc/mediatek/mtk_sip_svc.h
+index 6844ae5fe..db38531ee 100644
+--- a/include/linux/soc/mediatek/mtk_sip_svc.h
++++ b/include/linux/soc/mediatek/mtk_sip_svc.h
+@@ -28,6 +28,9 @@
+ /* Modem related SMC call */
+ #define MTK_SIP_KERNEL_CCCI_CONTROL	MTK_SIP_SMC_CMD(0x505)
+ 
++/* APUSYS SMC call (TF-A mtk_sip_def.h: MTK_SIP_APUSYS_CONTROL 0x51E) */
++#define MTK_SIP_APUSYS_CONTROL		MTK_SIP_SMC_CMD(0x51E)
++
+ /* DVFSRC SMC calls */
+ #define MTK_SIP_DVFSRC_VCOREFS_CONTROL	MTK_SIP_SMC_CMD(0x506)
+ 
+-- 
+2.47.3
+

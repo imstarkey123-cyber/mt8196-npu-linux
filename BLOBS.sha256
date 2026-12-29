@@ -1,0 +1,42 @@
+# Proprietary files taken from the ChromeOS image (NOT redistributed here)
+# Source: ChromeOS 16868.39.0 for board 'navi' (Lenovo Chromebook Plus 14), ROOT-A partition.
+# Firmware bundle in that image: ap-navi rw-16174-523-0 (BL31/TF-A already supports APUSYS).
+# sha256  path-in-image
+a0855fac67f57d95331e517c0974951c3334042b37468b6658a8cfda7cab3a45  /lib/firmware/mediatek/mt8196/apusys.img
+3abc801032a44216b3f924d7f790f06b9229d55519f21590ddc48d072558b010  /usr/lib64/libapu_mdw_batch.so
+ea6695220bdb5f30845d82a5e98f3135ac512f5342a27f7ae83036f032708eac  /usr/lib64/libapu_mdw.so
+#        /usr/lib64/libc++abi.so -> libc++abi.so.1
+#        /usr/lib64/libc++abi.so.1 -> libc++abi.so.1.0
+01c01583d24a58210cf049e4e9271f725f00e967d5af827cb08b253d52aa7910  /usr/lib64/libc++abi.so.1.0
+#        /usr/lib64/libc++_shared.so -> libc++.so.1
+9926dd4d73857fc3bc9fde1dea59012098ee9e05cc247e75cffeb892967ddc9a  /usr/lib64/libc++.so
+#        /usr/lib64/libc++.so.1 -> libc++.so.1.0
+df4a9e6c4285ff32528511c3f365c4c4f3edf59dc147445643679380c91483ac  /usr/lib64/libc++.so.1.0
+aac790dc289aab0a8ba4465da8850f5fde52fcb2b76bd38dce62ff764052bac7  /usr/lib64/libdmabufheap.so
+b3aed2c029152b54f13538027d052fc9a6da6e798517694b8e633f5c57534ebb  /usr/lib64/libmvpu_cic_ci_compiler_25.so
+64d3c93058ab2cf75c2f222bc6db5b607aed7546bce6719f18aa68c615f6b5f3  /usr/lib64/libmvpu_clc_14_mvpu_elf_25.so
+83420cd3204768aec88d3ec6cd15983bc1648d1c24b19bbd753ce1be36ca2233  /usr/lib64/libmvpu_clc_14_mvpu_utility_25.so
+#        /usr/lib64/libmvpu_clc_mvpu_elf.so.2.1.0 -> libmvpu_clc_14_mvpu_elf_25.so
+#        /usr/lib64/libmvpu_clc_mvpu_utility.so.2.1.0 -> libmvpu_clc_14_mvpu_utility_25.so
+da06180bb4fa2074e613b0ca836eb5e156a11e6e14594ffec526e473364dc909  /usr/lib64/libmvpu_config_data.so
+f17b8cb6072f06e42f102971faa5c40dd058c743603e6793d01dee747aeedcff  /usr/lib64/libmvpu_config.so
+ce93a101a155af273b4e9d4cd9e9c4c917d0cdd9d967fd00edb691cf01111107  /usr/lib64/libmvpu_engine_25_pub.so
+a553c9becd96e108d6c34c0c66ec99ccd948cf97d2c6b1c19bb55c2ddfbc6e81  /usr/lib64/libmvpuop25_mtk_cv.so
+#        /usr/lib64/libmvpuop25_mtk_cv.so.1.1.0 -> libmvpuop25_mtk_cv.so
+0d18a0449e6cd3c97e5d9b8751e97e68f788521d82c895889e4d99a8ed38dfbb  /usr/lib64/libmvpuop25_mtk_nn.so
+#        /usr/lib64/libmvpuop25_mtk_nn.so.1.1.0 -> libmvpuop25_mtk_nn.so
+d9bf4dee573daef8e7968bddd76e26178107e979eb375cdbd6c888cdb18d4149  /usr/lib64/libmvpu_pattern_25_pub.so
+e401778850db9d1c14eab7e7d92f33455efb2e9dd1fc306d25e23478f1ac2836  /usr/lib64/libmvpu_runtime_25_pub.so
+af063080c0409ee0f9e741a38853590bd832fd90edda4cc5e27cc8d2c3a4fd89  /usr/lib64/libmvpu_wrapper.so
+#        /usr/lib64/libneuron_adapter.so -> libneuron_adapter.so.8
+#        /usr/lib64/libneuron_adapter.so.8 -> libneuron_adapter.so.8.2.16
+24a07bc7e79b1185a237dd1cf16b8d46f4072616bc91c4ce766d30e115387d29  /usr/lib64/libneuron_adapter.so.8.2.16
+#        /usr/lib64/libneuron_runtime.so -> libneuron_runtime.so.8
+#        /usr/lib64/libneuron_runtime.so.8 -> libneuron_runtime.so.8.2.16
+c4264bf1793e59c4dc7b89823d36f5648ae625883863bb9d9611114f779c89e0  /usr/lib64/libneuron_runtime.so.8.2.16
+bd874c7487ecaefee9442c635d16a5d0a3535d21f5e489453b90cfb9c23fc424  /usr/lib64/libsync.so
+415f017401da2c26d188049e92b6603c3b118cfa797cf252352d528186b44723  /lib64/ld-linux-aarch64.so.1
+61f49ead62290c72ea85e91aa450d780889e74dbe85a9fef7f07651e2de097e0  /lib64/libc.so.6
+7bd63b4e8dec28fa88da225efaa7ae519578a8f8a5de50c17360ed73ead181ce  /usr/lib64/libgcc_s.so.1
+4260013fc5b80bf1778931ead89a4646b904d93405c40d5dd8762b0d5f1e4ccb  /lib64/libm.so.6
+0db430cf738f2a88c195d3701f3d62ca27359f8548d6771623f544576f10ae4b  /lib64/libmvec.so.1
