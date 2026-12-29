@@ -105,7 +105,7 @@ model/build_ctx.sh d4k 4095 --ntok 1      # decode,  1 token per call
 model/build_ctx.sh p4k 4095 --ntok 32     # prefill, 32 tokens per call
 # same for 10239 (d10k/p10k) and 16383 (d16k/p16k)
 ```
-Needs the Qwen3-4B weights (`QWEN_DIR`), GPTQ output in `model/q4`, and the NeuroPilot SDK compiler (`NEURON_PKG`).
+Needs the Qwen3-4B weights (`QWEN_DIR`), GPTQ output in `model/q4` (`model/qwen_gptq.py --out model/q4`), the NeuroPilot SDK compiler (`NEURON_PKG`) and a venv in `model/.venv` with numpy, flatbuffers, tflite, tokenizers, requests.
 
 **Engine build and run** (on the device, with the extracted ChromeOS libraries in `lib/`):
 
@@ -127,7 +127,7 @@ The stdin/stdout protocol is described at the top of the file. `server/npu_opena
 
 **Staged prefill.** A long prompt is processed in blocks of 32 tokens, each block on the smallest tier where it fits (`stage()`), since the cost of a call grows with C.
 
-**Results** (full report with method and data: separate PDF):
+**Results** (Qwen3-4B on the NPU vs the same model and three other models on the CPU; 714 tasks per configuration, separate speed runs with temperature control):
 - prompt processing 44–85 tok/s depending on tier; 9.4k-token prompt in 2.8 min vs 27 min for the same model on the CPU with a default Ollama setup (no flash attention — weak baseline);
 - generation ~11 tok/s, same as the CPU; CPU load 3 % during NPU inference;
 - accuracy below the CPU Q4_K_M build: −10.0 pp MGSM-ru, −18.9 pp HumanEval; cause not established.
