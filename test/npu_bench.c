@@ -27,6 +27,13 @@ int NeuronModel_relaxComputationFloat32toFloat16(NeuronModel *m, bool allow);
 int NeuronModel_finish(NeuronModel *m);
 int NeuronCompilation_createForDevices(NeuronModel *m, const NeuronDevice *const *d, uint32_t n, NeuronCompilation **c);
 int NeuronCompilation_setPreference(NeuronCompilation *c, int32_t p);
+int NeuronCompilation_setOptimizationString(NeuronCompilation *c, const char *s);
+int NeuronCompilation_setOptimizationHint(NeuronCompilation *c, uint32_t h);
+int NeuronCompilation_createWithOptions(NeuronModel *m, NeuronCompilation **c, const char *opt);
+int NeuronCompilation_setOnlyAllowOptimizationString(NeuronCompilation *c, bool allow);
+int NeuronCompilation_getOptimizationString(NeuronCompilation *c, const char **s);
+int NeuronCompilation_getCompiledNetworkSize(NeuronCompilation *c, size_t *size);
+int NeuronCompilation_storeCompiledNetwork(NeuronCompilation *c, void *buf, size_t size);
 int NeuronCompilation_finish(NeuronCompilation *c);
 void NeuronCompilation_free(NeuronCompilation *c);
 int NeuronExecution_create(NeuronCompilation *c, NeuronExecution **e);
@@ -104,10 +111,20 @@ static NeuronCompilation *build(NeuronModel *m, int32_t in, int32_t out, double 
 	if (!q8) CK(NeuronModel_relaxComputationFloat32toFloat16(m, true));
 	CK(NeuronModel_finish(m));
 	double t0 = now();
-	CK(NeuronCompilation_createForDevices(m, (const NeuronDevice *const *)&mdla, 1, &c));
+	const char *cwo = getenv("NPU_CWO");   /* compile options via createWithOptions */
+	if (cwo) CK(NeuronCompilation_createWithOptions(m, &c, cwo));
+	else CK(NeuronCompilation_createForDevices(m, (const NeuronDevice *const *)&mdla, 1, &c));
 	NeuronCompilation_setPreference(c, 1);
+	if (getenv("NPU_ONLY")) { int r = NeuronCompilation_setOnlyAllowOptimizationString(c, true); if (r) fprintf(stderr, "setOnlyAllow -> %d\n", r); }
+	const char *opt = getenv("NPU_OPT");   /* e.g. "--num-mdla=2" */
+	if (opt && *opt) { int r = NeuronCompilation_setOptimizationString(c, opt); if (r) fprintf(stderr, "setOptimizationString(%s) -> %d\n", opt, r); }
+	if (getenv("NPU_HINT")) NeuronCompilation_setOptimizationHint(c, (uint32_t)strtoul(getenv("NPU_HINT"), NULL, 0));
 	CK(NeuronCompilation_finish(c));
 	*tcomp = now() - t0;
+	if (getenv("NPU_STORE")) { size_t n = 0; NeuronCompilation_getCompiledNetworkSize(c, &n); void *b = malloc(n);
+		int r = NeuronCompilation_storeCompiledNetwork(c, b, n); FILE *f = fopen(getenv("NPU_STORE"), "wb"); fwrite(b, 1, n, f); fclose(f);
+		fprintf(stderr, "stored %zu B -> %s (%d)\n", n, getenv("NPU_STORE"), r); free(b); }
+	if (getenv("NPU_SHOWOPT")) { const char *os = NULL; int r = NeuronCompilation_getOptimizationString(c, &os); fprintf(stderr, "optstring(%d): %s\n", r, os ? os : "(null)"); }
 	return c;
 }
 
@@ -173,7 +190,8 @@ static void chain_mode(uint32_t L, uint32_t M, uint32_t D, uint32_t F)
 	NeuronCompilation *c = build(m, in, cur, &tc);
 	size_t es = q8 ? 1 : 4, inb = (size_t)M * D * es;
 	void *x = calloc(1, inb), *y = calloc(1, inb);
-	double dt = run(c, x, inb, y, inb, 10);
+	int it = getenv("NPU_ITERS") ? atoi(getenv("NPU_ITERS")) : 10;
+	double dt = run(c, x, inb, y, inb, it);
 	double params = 2.0 * L * D * F, wbytes = params * (q8 ? 1 : 2);
 	printf("CHAIN %-4s L=%u (x2 FC) M=%u D=%u F=%u: %.2f GB weights, compile %.1fs, %.2f ms/graph, "
 	       "%.1f GB/s, %.0f G%s, => %.1f graph/s\n",

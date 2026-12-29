@@ -7,3 +7,8 @@ firmware/
 *.ko
 npu_test
 test/include/neuron_types.h
+# local backups
+*.bak*
+*.v1
+*.deployed
+__pycache__/

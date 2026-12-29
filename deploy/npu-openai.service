@@ -1,0 +1,13 @@
+[Unit]
+Description=Local LLM gateway for Alpaca (Qwen3-4B on NPU + Ollama models), OpenAI-compatible, 127.0.0.1:8091
+After=network.target
+
+[Service]
+ExecStart=%h/Projects/llm/npu/qwen/.venv/bin/python -u %h/Projects/llm/npu/server/npu_openai.py
+Restart=on-failure
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

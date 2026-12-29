@@ -1,0 +1,32 @@
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 1.30 s
+engine: READY 16383
+short: 30 tok (80.0, 15.810276679841897, 4) '371'
+npu_chatd3: tier 1 (ctx 10239), kept 4071 tokens, 2.58 s
+doc~8000 depth 0.1: prompt 8103 tok, wall 140.7s, prefill 58 tok/s, gen 9.5 tok/s (5 tok), code 6305 answer '6305' OK
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 1.19 s
+npu_chatd3: tier 1 (ctx 10239), kept 4091 tokens, 2.06 s
+doc~8000 depth 0.5: prompt 8091 tok, wall 139.2s, prefill 58 tok/s, gen 9.5 tok/s (5 tok), code 8477 answer '8477' OK
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 1.64 s
+npu_chatd3: tier 1 (ctx 10239), kept 4087 tokens, 1.20 s
+doc~8000 depth 0.9: prompt 8087 tok, wall 138.1s, prefill 59 tok/s, gen 8.5 tok/s (5 tok), code 4630 answer '4630' OK
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 1.34 s
+npu_chatd3: tier 1 (ctx 10239), kept 4081 tokens, 1.22 s
+doc~8000 long answer: prompt 8049, gen 200 tok at 7.65 tok/s, wall 162.4s
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 1.22 s
+npu_chatd3: tier 1 (ctx 10239), kept 4076 tokens, 1.22 s
+npu_chatd3: tier 2 (ctx 16383), kept 10220 tokens, 3.38 s
+doc~14000 depth 0.1: prompt 14092 tok, wall 315.4s, prefill 45 tok/s, gen 6.5 tok/s (5 tok), code 5346 answer '5346' OK
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 2.29 s
+npu_chatd3: tier 1 (ctx 10239), kept 4077 tokens, 1.89 s
+npu_chatd3: tier 2 (ctx 16383), kept 10221 tokens, 4.43 s
+doc~14000 depth 0.5: prompt 14093 tok, wall 318.3s, prefill 44 tok/s, gen 6.2 tok/s (5 tok), code 7146 answer '7146' OK
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 2.23 s
+npu_chatd3: tier 1 (ctx 10239), kept 4093 tokens, 2.63 s
+npu_chatd3: tier 2 (ctx 16383), kept 10237 tokens, 2.30 s
+doc~14000 depth 0.9: prompt 14109 tok, wall 320.3s, prefill 44 tok/s, gen 6.8 tok/s (5 tok), code 5901 answer '5901' OK
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 2.40 s
+npu_chatd3: tier 1 (ctx 10239), kept 4090 tokens, 2.13 s
+npu_chatd3: tier 2 (ctx 16383), kept 10234 tokens, 3.54 s
+doc~14000 long answer: prompt 14042, gen 200 tok at 4.88 tok/s, wall 360.2s
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 3.65 s
+short again: 30 tok (7.449714427613608, 16.129032258064516, 4) '371'

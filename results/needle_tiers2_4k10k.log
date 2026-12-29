@@ -1,0 +1,14 @@
+npu_chatd3: tier 0 (ctx 4095), kept 0 tokens, 1.12 s
+engine: READY 10239
+short: 30 tok (80.0, 15.267175572519083, 4) '371'
+doc~3500 depth 0.1: prompt 3594 tok, wall 43.6s, prefill 83 tok/s, gen 13.5 tok/s (5 tok), code 6305 answer '6305' OK
+doc~3500 depth 0.5: prompt 3587 tok, wall 42.8s, prefill 85 tok/s, gen 13.4 tok/s (5 tok), code 1717 answer '1717' OK
+doc~3500 depth 0.9: prompt 3590 tok, wall 43.7s, prefill 83 tok/s, gen 13.4 tok/s (5 tok), code 3532 answer '3532' OK
+doc~3500 long answer: prompt 3539, gen 200 tok at 10.78 tok/s, wall 61.2s
+npu_chatd3: tier 1 (ctx 10239), kept 0 tokens, 3.06 s
+doc~8000 depth 0.1: prompt 8123 tok, wall 182.1s, prefill 46 tok/s, gen 8.4 tok/s (5 tok), code 2274 answer '2274' OK
+doc~8000 depth 0.5: prompt 8096 tok, wall 182.2s, prefill 45 tok/s, gen 8.4 tok/s (5 tok), code 6862 answer '6862' OK
+doc~8000 depth 0.9: prompt 8086 tok, wall 182.8s, prefill 44 tok/s, gen 8.4 tok/s (5 tok), code 1298 answer '1298' OK
+doc~8000 long answer: prompt 8028, gen 200 tok at 6.96 tok/s, wall 207.8s
+
+[killed]
