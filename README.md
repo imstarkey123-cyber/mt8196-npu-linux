@@ -145,7 +145,7 @@ model/build_ctx.sh d4k 4095 --ntok 1;   model/build_ctx.sh p4k 4095 --ntok 32
 ```
 
 The calibration text for step 1 must start with the chat template (`<|im_start|>…`), otherwise activations in chat
-use exceed the measured ranges and the outputs clip. `model/scales6.json` is the result used here.
+use exceed the measured ranges and the outputs clip. `model/scales6.json` is the result used here (step 1 overwrites it). Steps 1 and 2 are independent.
 
 Compiler: NeuroPilot Express SDK 8.0.8 (`mtk_neuron` 8.2.23), downloaded from
 [neuropilot.mediatek.com](https://neuropilot.mediatek.com) (needs a MediaTek account); the compile service of 8.0.4

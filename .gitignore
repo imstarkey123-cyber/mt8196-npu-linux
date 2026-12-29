@@ -11,3 +11,11 @@ npu_test
 *.v1
 *.deployed
 __pycache__/
+# model build artefacts (large; weights and compiled graphs are not redistributed)
+.venv/
+model/q4/
+model/out/
+*.dla
+*.tflite
+*.npz
+*.f16
