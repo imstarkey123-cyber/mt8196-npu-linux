@@ -11,6 +11,8 @@ After=network.target
 
 [Service]
 Environment=NPU_DIR=%h/Projects/llm/npu
+# GW_LANG=ru: Russian texts added by the gateway (default en)
+#Environment=GW_LANG=ru
 ExecStart=/bin/sh -c 'exec "$NPU_DIR/qwen/.venv/bin/python" -u "$NPU_DIR/server/npu_openai.py"'
 Restart=on-failure
 RestartSec=3

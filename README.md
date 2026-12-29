@@ -166,6 +166,8 @@ lib/ld-linux-aarch64.so.1 --library-path lib ./npu_chatd3 qwen/emb.f16 \
 The stdin/stdout protocol is described at the top of the file. `server/npu_openai.py` starts the engine with this
 layout (`NPU_DIR`, default `~/Projects/llm/npu`) and serves `/v1/chat/completions` on 127.0.0.1:8091;
 `deploy/npu-openai.service` is the systemd user unit, `deploy/add_alpaca_instance.py` adds it to Alpaca.
+`GW_LANG=ru` switches the few texts the gateway adds itself (chat title fallback, tool-result label, JSON hint) to
+Russian; the device runs with it, set in a drop-in (`systemctl --user edit npu-openai`).
 
 **KV cache:**
 - Per layer K is `[KV][C][HD]`, V is stored transposed `[KV][HD][C+1]` (fp16). Qwen3-4B: 36 layers, KV=8, HD=128 →

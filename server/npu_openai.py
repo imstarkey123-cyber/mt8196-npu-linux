@@ -33,6 +33,10 @@ OLL_CTX = int(os.environ.get("GW_NUM_CTX", "16384")); OLL_KEEP = os.environ.get(
 _ob = f"{OLL_DIR}/bin/ollama"   # on navi bin/ollama is a wrapper script and the real binary is bin/ollama.real
 OLL_BIN = os.environ.get("GW_OLLAMA_BIN") or (_ob + ".real" if os.path.exists(_ob + ".real") else _ob)
 OLL_LOG = os.environ.get("GW_OLLAMA_LOG", "/tmp/npu_gw_ollama.log")
+# language of the few texts the gateway adds itself (chat title fallback, tool-result label, JSON hint): en | ru
+TXT = {"en": {"tool": "Tool result:", "title": "New chat", "json": "Reply with a JSON object only, with the keys {keys}, no explanations."},
+       "ru": {"tool": "Результат инструмента:", "title": "Новый чат", "json": "Ответь только JSON-объектом с ключами {keys}, без пояснений."}
+       }[os.environ.get("GW_LANG", "en")]
 
 tok = Tokenizer.from_file(f"{Q}/tokenizer.json")
 
@@ -140,7 +144,7 @@ def build_prompt(msgs, think=False):
         if role == "assistant":
             c = re.sub(r"<think>.*?</think>\s*", "", c, flags=re.S)
         elif role == "tool":
-            role, c = "user", "Tool result:\n" + c
+            role, c = "user", TXT["tool"] + "\n" + c
         elif role not in ("system", "user"):
             role = "user"
         parts.append(f"<|im_start|>{role}\n{c}<|im_end|>\n")
@@ -300,7 +304,7 @@ def chat_title(req):
     t = t.strip(" .!?…:;,\"'«»")
     if len(t) > 40:
         t = t[:40].rsplit(" ", 1)[0] + "…"
-    return (t[:1].upper() + t[1:]) if t else "New chat"
+    return (t[:1].upper() + t[1:]) if t else TXT["title"]
 
 
 class H(BaseHTTPRequestHandler):
@@ -449,7 +453,7 @@ class H(BaseHTTPRequestHandler):
         schema = (rf.get("json_schema") or {}).get("schema") if rf.get("type") == "json_schema" else None
         if want_json:
             keys = list((schema or {}).get("properties", {}).keys()) or ["answer"]
-            hint = "Reply with a JSON object only, with the keys " + ", ".join(f'"{k}"' for k in keys) + ", no explanations."
+            hint = TXT["json"].format(keys=", ".join(f'"{k}"' for k in keys))
             msgs = list(msgs) + [{"role": "system", "content": hint}]
         rid, created = "chatcmpl-" + uuid.uuid4().hex[:24], int(time.time())
         with E.lock:
